@@ -188,6 +188,7 @@ tfoot td{font-weight:700;border-top:1px solid var(--line2);border-bottom:0}
 .modal .card{width:min(460px,100%);padding:24px;pointer-events:auto;background:linear-gradient(160deg,rgba(255,255,255,.98),rgba(244,246,248,.96))}
 :root[data-theme=dark] .modal .card{background:#1d2023}
 .banner{display:flex;gap:12px;align-items:center;padding:12px 16px;border-radius:16px;background:var(--warnbg);color:var(--warn);font-weight:600;margin-bottom:16px;flex-wrap:wrap}
+.banner svg{width:20px;height:20px;flex:none}
 .banner.info{background:var(--infobg);color:var(--info)}
 .tabs2{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
