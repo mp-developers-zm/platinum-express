@@ -56,7 +56,7 @@ const acc = code => ACCOUNTS.find(a => a[0] === code) || (S.settings.customAccou
 const allAccounts = () => [...ACCOUNTS, ...(S.settings.customAccounts || [])].sort((a, b) => a[0].localeCompare(b[0]));
 
 /* ---------- store (Supabase) ---------- */
-const SB_URL = 'https://mbbpgrqgvzqwtexcyxgo.supabase.co', SB_KEY = 'sb_publishable_IZH4jLpcOXIhU664Y66Prg_aHnh_hhX';
+const SB_URL = 'https://asctcxkbhfigfdggksgi.supabase.co', SB_KEY = 'sb_publishable_JTrh7-6VogQwvCbNBntjeA_0HixxcgV', T_REC = 'pe_records', T_PROF = 'pe_profiles';
 const COLS = ['clients', 'docs', 'expenses', 'vehicles', 'drivers', 'journals', 'log'];
 const S = { settings: { ...DEFAULTS }, mode: 'starting', sb: null, session: null, me: null, profile: null, role: 'none', canWrite: false, loaded: 0, stale: false, staff: [] };
 COLS.forEach(c => S[c] = []);
@@ -79,7 +79,12 @@ async function handleAuth(ev, session) {
   if (!session) { S.session = null; S.me = null; S.role = 'none'; teardown(); showAuth('login'); return; }
   if (S.session && S.session.user.id === session.user.id && S.mode === 'cloud') { S.session = session; return; }
   S.session = session; S.me = session.user.id;
-  const { data: prof } = await S.sb.from('profiles').select('id,email,name,role').eq('id', S.me).maybeSingle();
+  let { data: prof } = await S.sb.from(T_PROF).select('id,email,name,role').eq('id', S.me).maybeSingle();
+  if (!prof) {
+    let code = null, nm = session.user.user_metadata?.name || null; try { code = localStorage.getItem('pe-setup-code'); } catch { }
+    const { error } = await S.sb.rpc('pe_join', { setup_code: code, display_name: nm });
+    if (!error) { try { localStorage.removeItem('pe-setup-code'); } catch { } ({ data: prof } = await S.sb.from(T_PROF).select('id,email,name,role').eq('id', S.me).maybeSingle()); }
+  }
   S.profile = prof || { email: session.user.email, role: 'pending' }; S.role = S.profile.role;
   if (!['viewer', 'clerk', 'accounts', 'admin'].includes(S.role)) { showAuth(S.role === 'disabled' ? 'disabled' : 'pending'); return; }
   S.canWrite = can('write'); document.body.dataset.role = S.role;
@@ -91,7 +96,7 @@ async function loadAll() {
   const timer = setTimeout(() => { S.stale = true; onChange(); }, 12000);
   try {
     const all = []; for (let from = 0; ; from += 1000) {
-      const { data, error } = await S.sb.from('records').select('col,id,data').range(from, from + 999);
+      const { data, error } = await S.sb.from(T_REC).select('col,id,data').range(from, from + 999);
       if (error) throw error; all.push(...data); if (data.length < 1000) break;
     }
     COLS.forEach(c => S[c] = []);
@@ -102,7 +107,7 @@ async function loadAll() {
 }
 function subscribe() {
   if (channel) return;
-  channel = S.sb.channel('records-live').on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, p => {
+  channel = S.sb.channel('records-live').on('postgres_changes', { event: '*', schema: 'public', table: T_REC }, p => {
     const r = p.new && p.new.col ? p.new : p.old; if (!r) return;
     if (r.col === 'settings') { if (p.eventType !== 'DELETE') S.settings = { ...DEFAULTS, ...p.new.data }; onChange(); return; }
     if (!S[r.col]) return; const i = S[r.col].findIndex(x => x.id === r.id);
@@ -111,7 +116,7 @@ function subscribe() {
     onChange();
   }).subscribe();
 }
-async function loadStaff() { const { data } = await S.sb.from('profiles').select('id,email,name,role,created_at').order('created_at'); S.staff = data || []; onChange(); }
+async function loadStaff() { const { data } = await S.sb.from(T_PROF).select('id,email,name,role,created_at').order('created_at'); S.staff = data || []; onChange(); }
 function errText(e) { const m = e?.message || String(e); return /row-level security|permission/i.test(m) ? 'Your role is not allowed to do that' : m; }
 async function put(col, obj) {
   if (!S.canWrite) { toast('Your role is view-only'); return false; }
@@ -119,20 +124,20 @@ async function put(col, obj) {
   const prev = S[col].find(x => x.id === obj.id);
   const i = S[col].findIndex(x => x.id === obj.id); if (i >= 0) S[col][i] = obj; else S[col].push(obj); onChange();
   const { id, ...body } = obj;
-  const { error } = await S.sb.from('records').upsert({ col, id, data: body });
+  const { error } = await S.sb.from(T_REC).upsert({ col, id, data: body });
   if (error) { toast('Not saved — ' + errText(error)); const j = S[col].findIndex(x => x.id === id); if (prev) S[col][j] = prev; else S[col].splice(j, 1); onChange(); return false; }
   return true;
 }
 async function del(col, id) {
   if (!can('delete') && col !== 'log') { toast('Only Accounts or Admin can delete'); return; }
   const prev = S[col].find(x => x.id === id); S[col] = S[col].filter(x => x.id !== id); onChange();
-  const { error } = await S.sb.from('records').delete().eq('col', col).eq('id', id);
+  const { error } = await S.sb.from(T_REC).delete().eq('col', col).eq('id', id);
   if (error) { if (prev) S[col].push(prev); toast('Not deleted — ' + errText(error)); onChange(); }
 }
 async function saveSettings(patch) {
   if (!can('settings')) { toast('Only an admin can change settings'); return; }
   S.settings = { ...S.settings, ...patch }; onChange();
-  const { error } = await S.sb.from('records').upsert({ col: 'settings', id: 'main', data: clean(S.settings) });
+  const { error } = await S.sb.from(T_REC).upsert({ col: 'settings', id: 'main', data: clean(S.settings) });
   if (error) toast('Settings not saved — ' + errText(error));
 }
 function logIt(action, ref) {

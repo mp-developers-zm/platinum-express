@@ -100,7 +100,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'edCur') { $('#fxw').classList.toggle('hide', t.value === 'ZMW'); A.ed.currency = t.value; edTotals(); $$('#lines tr').forEach(tr => { const it = A.ed.items[+tr.dataset.i]; $('[data-amt]', tr).textContent = money((+it.qty || 0) * (+it.rate || 0), t.value); }); }
   if (t.closest('#lines')) { syncLines(); edTotals(); }
   if (t.id === 'glacc') { A.ledger = t.value; render(); }
-  if (t.dataset.rolesel) { const { error } = await S.sb.rpc('set_role', { target: t.dataset.rolesel, new_role: t.value }); if (error) { toast(error.message); } else { toast('Role updated'); logIt('Changed staff role', ROLE_NAMES[t.value]); } loadStaff(); }
+  if (t.dataset.rolesel) { const { error } = await S.sb.rpc('pe_set_role', { target: t.dataset.rolesel, new_role: t.value }); if (error) { toast(error.message); } else { toast('Role updated'); logIt('Changed staff role', ROLE_NAMES[t.value]); } loadStaff(); }
   if (t.id === 'restore' && t.files[0]) {
     try { const o = JSON.parse(await t.files[0].text()); if (o.app !== 'platinum-books') throw 0; if (!await confirmBox('Restore this backup? Records with the same ID are replaced; nothing is deleted.', 'Restore')) return; for (const c of COLS) for (const x of (o[c] || [])) await put(c, x); if (o.settings) await saveSettings(o.settings); toast('Backup restored'); } catch { toast('That file is not a Platinum Books backup'); }
   }
