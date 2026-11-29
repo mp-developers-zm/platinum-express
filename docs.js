@@ -11,6 +11,8 @@ const MARK = (id = 'm') => `<svg viewBox="-16 -16 232 262" xmlns="http://www.w3.
 <path d="M36 166 A92 92 0 0 1 146 19 L66 108 L66 214" stroke="#fff" stroke-opacity=".45" stroke-width="5" transform="translate(-5 -5)"/>
 <path d="M110 226 L110 124 L164 62 A70 70 0 0 1 130 182" stroke="#fff" stroke-opacity=".4" stroke-width="5" transform="translate(-5 -5)"/></g></svg>`;
 
+
+function tireMark(style) { return `<img class="tire" src="tire-mark.png?v=1" alt="" aria-hidden="true" style="position:absolute;pointer-events:none;${style}">`; }
 const DOC_CSS = `
 .sheet{width:794px;min-height:1123px;position:relative;background:#fff;color:#16181a;font:12.5px/1.5 Inter,system-ui,sans-serif;overflow:hidden;box-shadow:0 30px 70px -30px rgba(0,0,0,.55)}
 .sheet *{box-sizing:border-box}
@@ -73,6 +75,7 @@ const DOC_CSS = `
 .rc-amt{margin-top:22px;border-radius:22px;padding:24px 28px;color:#fff;position:relative;overflow:hidden;background:linear-gradient(140deg,#2a2e32,#141618 60%,#0b0c0d);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 22px 40px -22px rgba(0,0,0,.7)}
 .rc-amt .orb{position:absolute;right:-50px;bottom:-120px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle at 34% 28%,rgba(240,255,228,.95) 0,rgba(167,226,124,.85) 9%,rgba(117,192,69,.62) 30%,rgba(47,110,20,.4) 60%,rgba(47,110,20,0) 71%);box-shadow:inset 0 2px 0 rgba(255,255,255,.4)}
 .rc-amt .orb2{position:absolute;right:150px;top:-40px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.5),rgba(200,206,212,.22) 40%,rgba(200,206,212,0) 70%)}
+.rc-amt>*:not(.tire){position:relative}
 .rc-amt .k{color:#A9E07F}
 .rc-amt .big{font:800 50px/1.05 Urbanist,sans-serif;letter-spacing:-.035em;margin-top:6px;position:relative}
 .rc-amt .wd{margin-top:8px;font-size:12.5px;color:rgba(255,255,255,.82);max-width:470px;position:relative;font-style:italic}
@@ -139,7 +142,7 @@ function renderDoc(d) {
     const allocs = (d.alloc || []).filter(a => +a.amt).map(a => { const inv = byId('docs', a.inv); return { inv, amt: +a.amt }; });
     const qr = qrSvg(`${s.short} receipt ${d.no} | ${money(d.amount, cur)} | ${d.date} | ${clientName(d.client)}`);
     body = `<div class="sh-body"><div class="sh-meta">${partyBlock(d, 'Received with thanks from')}<div class="glass sh-det"><div><div class="k">Date</div><div class="v">${fDate(d.date)}</div></div><div><div class="k">Method</div><div class="v">${esc(meth)}</div></div><div><div class="k">Reference</div><div class="v">${esc(d.ref || '—')}</div></div><div><div class="k">Currency</div><div class="v">${esc(cur)}</div></div></div></div>
-<div class="rc-amt"><div class="orb"></div><div class="k">Amount received</div><div class="big">${money(d.amount, cur)}</div><div class="wd">${esc(amountWords(+d.amount, cur))}</div>
+<div class="rc-amt">${tireMark("right:-170px;top:-35px;width:780px;transform:rotate(-8deg);opacity:1")}<div class="k">Amount received</div><div class="big">${money(d.amount, cur)}</div><div class="wd">${esc(amountWords(+d.amount, cur))}</div>
 <div class="chips"><div class="chip"><div class="k">Paid by</div><div class="v">${esc(meth)}</div></div>${d.ref ? `<div class="chip"><div class="k">Transaction ref</div><div class="v">${esc(d.ref)}</div></div>` : ''}<div class="chip"><div class="k">Receipt date</div><div class="v">${fDate(d.date)}</div></div>${d.deposit ? `<div class="chip"><div class="k">Type</div><div class="v">Advance deposit</div></div>` : ''}</div></div>
 ${allocs.length ? `<table class="it"><thead><tr><th>#</th><th>Applied to invoice</th><th class="r">Invoice total</th><th class="r">This payment</th><th class="r">Balance after</th></tr></thead><tbody>${allocs.map((a, i) => { const st = a.inv ? invState(a.inv) : null; return `<tr><td class="ix">${String(i + 1).padStart(2, '0')}</td><td class="d"><b>${esc(a.inv?.no || 'Invoice')}</b><span>${a.inv ? 'Dated ' + fDate(a.inv.date) : ''}</span></td><td class="r">${a.inv ? money(totals(a.inv).total, a.inv.currency) : '—'}</td><td class="r"><b>${money(a.amt, cur)}</b></td><td class="r">${st ? (st.bal ? money(st.bal, a.inv.currency) : '<b style="color:#3F8A1D">Settled</b>') : '—'}</td></tr>`; }).join('')}</tbody></table>` : `<div class="glass" style="margin-top:20px"><div class="k">For</div><div style="margin-top:4px;font-weight:600">${esc(d.memo || 'Payment on account')}</div></div>`}
 <div class="sum" style="margin-top:26px"><div class="qr-wrap">${qr ? `<div class="qr">${qr}</div>` : ''}<div class="t"><b style="color:#16181a">Verify this receipt</b><br>Scan to read the receipt number,<br>amount, date and payer.${d.memo && allocs.length ? '<br><br><b style="color:#16181a">Note:</b> ' + esc(d.memo) : ''}</div></div>

@@ -20,7 +20,7 @@ function showAuth(view, note) {
   if (view === 'pending') body = `<div class="who">${esc(S.profile?.email || '')}</div><form id="af" data-mode="claim" style="margin-top:14px"><label class="f">Owner? Enter the setup code<input class="inp" name="code" autocomplete="off"></label><button class="btn big" type="submit">Become admin</button></form><div class="alinks" style="justify-content:center"><button class="btn" data-auth="refresh">Check again</button><button class="btn" data-auth="signout">Sign out</button></div>`;
   if (view === 'disabled') body = `<div class="who">${esc(S.profile?.email || '')}</div><div class="alinks" style="justify-content:center"><button class="btn" data-auth="refresh">Check again</button><button class="btn" data-auth="signout">Sign out</button></div>`;
   if (view === 'offline') body = `<button class="btn pri big" onclick="location.reload()">Reload</button>`;
-  a.innerHTML = `<div class="auth-bg"><div class="orb"></div></div><div class="auth-card card" role="dialog" aria-labelledby="ah">
+  a.innerHTML = `<div class="auth-bg">${tireMark("left:-8vw;bottom:2vh;width:125vw;max-width:none;transform:rotate(-9deg);opacity:.75")}</div><div class="auth-card card" role="dialog" aria-labelledby="ah">
 <div class="auth-brand">${MARK('auth')}<div><b>Platinum <span>Express</span></b><i>LOGISTICS LIMITED · BOOKS</i></div></div>
 <h1 id="ah">${h}</h1><p class="mut">${p}</p><p class="amsg" id="amsg" role="alert">${note ? esc(note) : ''}</p>${body}</div>
 <div class="auth-foot">Built by M&amp;P Developers</div>`;

@@ -79,8 +79,7 @@ a{color:var(--g2)}
 :root[data-theme=dark] .card::before{background:linear-gradient(118deg,rgba(255,255,255,.07),rgba(255,255,255,0) 32%)}
 .pad{padding:20px 22px}
 .dark-card{color:#fff;background:linear-gradient(150deg,rgba(32,35,38,.92),rgba(18,20,22,.86));border:1px solid rgba(255,255,255,.18);border-radius:var(--r);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 26px 50px -22px rgba(0,0,0,.6);position:relative;overflow:hidden;isolation:isolate}
-.dark-card::after{content:"";position:absolute;right:-80px;top:-120px;width:300px;height:300px;border-radius:50%;z-index:-1;
-  background:radial-gradient(circle at 35% 30%,rgba(190,240,150,.9),rgba(117,192,69,.55) 40%,rgba(47,110,20,.2) 70%,transparent 72%);filter:blur(2px);opacity:.75}
+.dark-card::after{content:"";position:absolute;right:-60px;top:-10px;bottom:-10px;width:min(640px,80%);z-index:-1;background:url("tire-mark.png?v=1") right center/cover no-repeat;transform:rotate(-6deg);opacity:.7;pointer-events:none}
 
 .grid{display:grid;gap:16px}
 .g4{grid-template-columns:repeat(4,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -220,7 +219,7 @@ body.locked{overflow:hidden}
 #auth{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;padding:20px;overflow:auto}
 #auth.on{display:flex}
 .auth-bg{position:fixed;inset:0;z-index:-1;background:radial-gradient(1000px 700px at 85% -10%,rgba(117,192,69,.28),transparent 60%),radial-gradient(900px 700px at 0% 110%,rgba(160,168,176,.35),transparent 60%),linear-gradient(150deg,#22262a 0%,#141618 55%,#0b0c0d 100%);overflow:hidden}
-.auth-bg .orb{position:absolute;right:-140px;top:-160px;width:560px;height:560px;border-radius:50%;background:radial-gradient(circle at 34% 30%,rgba(240,255,228,.9) 0,rgba(167,226,124,.7) 9%,rgba(117,192,69,.5) 30%,rgba(47,110,20,.3) 60%,rgba(47,110,20,0) 71%);filter:blur(1px)}
+.auth-bg .tire{height:auto}
 .auth-card{width:min(440px,100%);padding:34px 32px 28px;background:linear-gradient(150deg,rgba(255,255,255,.9),rgba(240,243,245,.78))!important}
 :root[data-theme=dark] .auth-card{background:linear-gradient(150deg,rgba(40,44,48,.92),rgba(24,26,28,.86))!important}
 .auth-brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
