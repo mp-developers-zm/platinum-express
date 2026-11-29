@@ -148,7 +148,7 @@ ${isC ? `<label class="f">Against invoice<select class="inp" name="inv">${opts([
 <label class="f">Order / PO no.<input class="inp" name="po" value="${esc(d.po || '')}" placeholder="Optional"></label>
 <label class="f">Currency<select class="inp" name="currency" id="edCur">${opts([['ZMW', 'Kwacha (ZMW)'], ['USD', 'US Dollar (USD)'], ['ZAR', 'Rand (ZAR)']], d.currency)}</select></label>
 <label class="f ${d.currency === 'ZMW' ? 'hide' : ''}" id="fxw">Rate to ZMW<input class="inp" type="number" step="0.0001" name="fx" value="${esc(d.fx || S.settings.usdRate)}"></label>
-<label class="f">VAT rate %<input class="inp" type="number" step="0.01" name="vatRate" value="${esc(d.vatRate)}"></label></div>
+<label class="f">VAT rate %<input class="inp" type="number" step="0.01" name="vatRate" value="${esc(d.vatRate)}"></label>${isC ? '' : `<label class="f">Stamp<select class="inp" name="stamp">${opts(STAMP_OPTS, d.stamp || 'auto')}</select></label>`}</div>
 <h3 style="margin:22px 0 8px;font-size:17px">Lines</h3><div class="tw"><table class="lines"><thead><tr><th style="min-width:220px">Description</th><th>Service</th><th>Vehicle</th><th style="width:80px">Qty</th><th style="width:90px">Unit</th><th style="width:130px">Rate</th><th>VAT</th><th class="r">Amount</th><th></th></tr></thead><tbody id="lines"></tbody></table></div>
 <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-a="addline">${ico('plus')}Add line</button>${['Haulage: Lusaka → Ndola', 'Truck hire per day', 'Tipper hire per load', 'Excavator hire per hour', 'Fuel tanker transport per litre'].map(p => `<button class="btn sm" data-a="preset" data-k="${esc(p)}">${esc(p)}</button>`).join('')}</div>
 <div class="fg" style="margin-top:16px"><label class="f">Discount (amount)<input class="inp" type="number" step="0.01" name="discount" value="${esc(d.discount || 0)}"></label><label class="f w2">Notes on the document<input class="inp" name="notes" value="${esc(d.notes || '')}" placeholder="e.g. 3 trucks, 30 t each"></label>
@@ -167,7 +167,7 @@ function drawLines() {
 function edTotals() { const d = A.ed; Object.assign(d, pickEd()); const t = totals(d); $('#edTot').innerHTML = `<div><span>Subtotal</span><b class="num">${money(t.sub, d.currency)}</b></div>${t.disc ? `<div><span>Discount</span><b class="num">− ${money(t.disc, d.currency)}</b></div>` : ''}<div><span>VAT ${t.vr}%</span><b class="num">${money(t.vat, d.currency)}</b></div><div class="gt"><span>Total</span><span class="num">${money(t.total, d.currency)}</span></div>`; }
 function pickEd() {
   const f = form($('#edf')); const o = {};
-  ['client', 'date', 'due', 'po', 'currency', 'notes', 'terms', 'inv'].forEach(k => { if (k in f) o[k] = f[k]; });
+  ['client', 'date', 'due', 'po', 'currency', 'notes', 'terms', 'inv', 'stamp'].forEach(k => { if (k in f) o[k] = f[k]; });
   ['fx', 'vatRate', 'discount'].forEach(k => { if (k in f) o[k] = +f[k] || 0; });
   return o;
 }
@@ -189,7 +189,7 @@ function editReceipt() {
 <div class="db" id="edf"><div class="fg"><label class="f w2">Received from<select class="inp" name="client" id="rcClient" autofocus>${clientOpts(d.client)}</select></label><label class="f">Date<input class="inp" type="date" name="date" value="${esc(d.date)}"></label>
 <label class="f">Method<select class="inp" name="method">${opts(Object.entries(PAY).map(([k, v]) => [k, v[1]]), d.method || 'bank')}</select></label><label class="f">Amount received<input class="inp" type="number" step="0.01" name="amount" id="rcAmt" value="${esc(d.amount || '')}" placeholder="0.00"></label>
 <label class="f">Currency<select class="inp" name="currency">${opts([['ZMW', 'ZMW'], ['USD', 'USD'], ['ZAR', 'ZAR']], d.currency || 'ZMW')}</select></label><label class="f">Rate to ZMW<input class="inp" type="number" step="0.0001" name="fx" value="${esc(d.fx || S.settings.usdRate)}"></label>
-<label class="f">Bank / transaction ref<input class="inp" name="ref" value="${esc(d.ref || '')}" placeholder="e.g. FT2633…"></label><label class="f">Bank charges deducted<input class="inp" type="number" step="0.01" name="charges" value="${esc(d.charges || '')}" placeholder="0.00"></label>
+<label class="f">Bank / transaction ref<input class="inp" name="ref" value="${esc(d.ref || '')}" placeholder="e.g. FT2633…"></label><label class="f">Bank charges deducted<input class="inp" type="number" step="0.01" name="charges" value="${esc(d.charges || '')}" placeholder="0.00"></label><label class="f">Stamp<select class="inp" name="stamp">${opts([['auto', 'Payment-received seal'], ['paid', 'PAID stamp'], ['none', 'No stamp']], d.stamp || 'auto')}</select></label>
 <label class="f wf">What it was for (shows on receipt)<input class="inp" name="memo" value="${esc(d.memo || '')}" placeholder="e.g. Payment on account"></label>
 <label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="deposit" ${d.deposit ? 'checked' : ''} style="width:20px;height:20px"> Advance deposit (not for an invoice yet)</label></div>
 <div class="sec-h" style="margin-top:22px"><h2>Apply to invoices</h2><span class="sp"></span><button class="btn sm" data-a="autoalloc">Apply oldest first</button></div><div id="alloc"></div></div>
@@ -206,7 +206,7 @@ function drawAlloc() {
 function allocSum() { const s = $$('[data-alloc]').reduce((t, i) => t + (+i.value || 0), 0); const a = +($('#rcAmt')?.value) || 0; const e = $('#allocSum'); if (e) e.textContent = `Applied ${money(s)} of ${money(a)}${a - s > 0.004 ? ' · ' + money(a - s) + ' stays as credit on account' : a - s < -0.004 ? ' · more than received!' : ''}`; }
 async function saveReceipt() {
   const d = A.ed; const f = form($('#edf'));
-  Object.assign(d, { client: f.client, date: f.date, method: f.method, amount: r2(f.amount), currency: f.currency, fx: +f.fx || 1, ref: f.ref, charges: r2(f.charges), memo: f.memo, deposit: f.deposit });
+  Object.assign(d, { client: f.client, date: f.date, method: f.method, amount: r2(f.amount), currency: f.currency, fx: +f.fx || 1, ref: f.ref, charges: r2(f.charges), memo: f.memo, deposit: f.deposit, stamp: f.stamp });
   d.alloc = d.deposit ? [] : $$('[data-alloc]').map(i => ({ inv: i.dataset.alloc, amt: r2(i.value) })).filter(a => a.amt > 0);
   if (!d.client) return $('#edMsg').textContent = 'Choose who paid.';
   if (!(d.amount > 0)) return $('#edMsg').textContent = 'Enter the amount received.';
@@ -253,6 +253,7 @@ function refreshView() {
     if ((d.kind === 'quote' || d.kind === 'proforma' || d.kind === 'waybill') && !d.converted) acts.push(`<button class="btn pri" data-a="convert" data-id="${esc(d.id)}">${ico('inv')}Turn into invoice</button>`);
     if (d.kind === 'quote' && !d.converted) acts.push(`<button class="btn" data-a="qstat" data-k="accepted">Accepted</button><button class="btn" data-a="qstat" data-k="declined">Declined</button>`);
     if (d.kind === 'waybill' && !d.converted) acts.push(`<select class="inp" style="width:auto" id="wbst" aria-label="Trip status">${opts(Object.entries(WB_ST).filter(x => x[0] !== 'invoiced').map(([k, v]) => [k, v[0]]), d.status || 'scheduled')}</select>`);
+    if (['invoice', 'proforma', 'quote', 'receipt'].includes(d.kind)) acts.push(`<button class="btn" data-a="stamp" data-id="${esc(d.id)}">${d.stamp === 'paid' ? 'Remove PAID stamp' : 'Stamp PAID'}</button>`);
     if (d.kind === 'invoice') acts.push(`<button class="btn" data-a="mkcredit" data-id="${esc(d.id)}">${ico('crn')}Credit note</button>`);
   }
   $('#vw').innerHTML = `<div class="dh"><div><h2 class="num">${esc(d.no)}</h2><div style="margin-top:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${pill(st)}<span class="small mut">${esc(K.t)} · ${esc(c.name || d.cs?.name || '')}</span></div></div><span class="sp"></span><button class="btn ib ghost" data-a="close" aria-label="Close">${ico('x')}</button></div>
@@ -423,7 +424,7 @@ function attachPreview() {
 function draftFromForm() {
   const d = clean(A.ed); const f = form($('#edf'));
   if (['quote', 'proforma', 'invoice', 'credit'].includes(d.kind)) { syncLines(); Object.assign(d, pickEd()); d.items = clean(A.ed.items).filter(i => i.desc || +i.rate); if (!d.items.length) d.items = [{ desc: 'Your first line appears here', qty: 1, unit: 'trip', rate: 0 }]; }
-  if (d.kind === 'receipt') { Object.assign(d, { client: f.client, date: f.date, method: f.method, amount: r2(f.amount), currency: f.currency, fx: +f.fx || 1, ref: f.ref, charges: r2(f.charges), memo: f.memo, deposit: f.deposit }); d.alloc = d.deposit ? [] : $$('[data-alloc]').map(i => ({ inv: i.dataset.alloc, amt: r2(i.value) })).filter(a => a.amt > 0); }
+  if (d.kind === 'receipt') { Object.assign(d, { client: f.client, date: f.date, method: f.method, amount: r2(f.amount), currency: f.currency, fx: +f.fx || 1, ref: f.ref, charges: r2(f.charges), memo: f.memo, deposit: f.deposit, stamp: f.stamp }); d.alloc = d.deposit ? [] : $$('[data-alloc]').map(i => ({ inv: i.dataset.alloc, amt: r2(i.value) })).filter(a => a.amt > 0); }
   if (d.kind === 'waybill') { Object.assign(d, f); d.cargo = readCargo().filter(c => c.desc); }
   if (d.client === '__new') d.client = '';
   const c = byId('clients', d.client); d.cs = c ? { name: c.name, contact: c.contact, address: c.address, phone: c.phone, email: c.email, tpin: c.tpin } : { name: 'Choose a client' };

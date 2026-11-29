@@ -31,6 +31,7 @@ const ACT = {
   void: async b => { const d = byId('docs', b.dataset.id); if (!await confirmBox(`Void ${d.no}? It stays on record but no longer counts in the books.`, 'Void it', 1)) return; await put('docs', { ...d, void: true }); logIt('Voided', d.no); toast(d.no + ' voided'); },
   delete: async b => { const d = byId('docs', b.dataset.id); if (!await confirmBox(`Delete ${d.no} for good? This cannot be undone.`, 'Delete', 1)) return; await del('docs', d.id); logIt('Deleted', d.no); closeDrawer(); },
   pay: b => { const inv = byId('docs', b.dataset.id); const d = blankDoc('receipt', inv.client); Object.assign(d, { method: 'bank', amount: invState(inv).bal, currency: inv.currency, fx: inv.fx, alloc: [{ inv: inv.id, amt: invState(inv).bal }], memo: '' }); editDoc(d); },
+  stamp: async b => { const d = byId('docs', b.dataset.id); const on = d.stamp !== 'paid'; await put('docs', { ...d, stamp: on ? 'paid' : 'auto', paidOn: on ? (d.paidOn || today()) : d.paidOn }); logIt(on ? 'Stamped PAID' : 'Removed PAID stamp', d.no); toast(on ? d.no + ' stamped PAID' : 'Stamp removed'); },
   convert: b => convertDoc(byId('docs', b.dataset.id)),
   mkcredit: b => { const inv = byId('docs', b.dataset.id); const d = blankDoc('credit', inv.client); Object.assign(d, { inv: inv.id, items: clean(inv.items), currency: inv.currency, fx: inv.fx, vatRate: inv.vatRate, src: inv.id, notes: 'Credit against ' + inv.no }); editDoc(d); },
   qstat: async b => { const d = byId('docs', A.view); await put('docs', { ...d, status: b.dataset.k }); logIt('Quote ' + b.dataset.k, d.no); },

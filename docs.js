@@ -101,6 +101,17 @@ function seal(text, sub, color = '#3F8A1D') {
 <path d="M65 75 l10 10 l21 -22" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="80" y="104" text-anchor="middle" font-family="Urbanist,sans-serif" font-size="8.5" font-weight="800" letter-spacing="1.2" fill="#fff">${esc(sub)}</text></svg>`;
 }
+
+function paidStamp(date, color = '#2F7A12') {
+  const id = 'ps' + Math.random().toString(36).slice(2, 7);
+  return `<svg class="paid-stamp" viewBox="0 0 260 130" width="230" height="115" aria-hidden="true" style="display:block;transform:rotate(-11deg)"><defs>
+<filter id="${id}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.55" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter></defs>
+<g filter="url(#${id})" fill="none" stroke="${color}"><rect x="6" y="6" width="248" height="118" rx="14" stroke-width="7"/><rect x="17" y="17" width="226" height="96" rx="8" stroke-width="2.5"/>
+<text x="130" y="80" text-anchor="middle" font-family="Urbanist,Inter,sans-serif" font-size="62" font-weight="900" letter-spacing="10" fill="${color}" stroke="none">PAID</text>
+<text x="130" y="104" text-anchor="middle" font-family="Urbanist,Inter,sans-serif" font-size="12.5" font-weight="800" letter-spacing="2.5" fill="${color}" stroke="none">${esc(String(date || '').toUpperCase())}</text>
+<text x="130" y="35" text-anchor="middle" font-family="Urbanist,Inter,sans-serif" font-size="10" font-weight="800" letter-spacing="3" fill="${color}" stroke="none">PLATINUM EXPRESS</text></g></svg>`;
+}
+const STAMP_OPTS = [['auto', 'Automatic'], ['paid', 'Show PAID stamp'], ['none', 'No stamp']];
 function qrSvg(text) {
   try { if (!window.qrcode) return ''; const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 3, margin: 0, scalable: true }); } catch { return ''; }
 }
@@ -146,7 +157,7 @@ function renderDoc(d) {
 <div class="chips"><div class="chip"><div class="k">Paid by</div><div class="v">${esc(meth)}</div></div>${d.ref ? `<div class="chip"><div class="k">Transaction ref</div><div class="v">${esc(d.ref)}</div></div>` : ''}<div class="chip"><div class="k">Receipt date</div><div class="v">${fDate(d.date)}</div></div>${d.deposit ? `<div class="chip"><div class="k">Type</div><div class="v">Advance deposit</div></div>` : ''}</div></div>
 ${allocs.length ? `<table class="it"><thead><tr><th>#</th><th>Applied to invoice</th><th class="r">Invoice total</th><th class="r">This payment</th><th class="r">Balance after</th></tr></thead><tbody>${allocs.map((a, i) => { const st = a.inv ? invState(a.inv) : null; if (st && d._preview) { const own = (byId('docs', d.id)?.alloc || []).find(x => x.inv === a.inv.id)?.amt || 0; st.bal = r2(Math.max(0, st.bal + own - a.amt)); } return `<tr><td class="ix">${String(i + 1).padStart(2, '0')}</td><td class="d"><b>${esc(a.inv?.no || 'Invoice')}</b><span>${a.inv ? 'Dated ' + fDate(a.inv.date) : ''}</span></td><td class="r">${a.inv ? money(totals(a.inv).total, a.inv.currency) : '—'}</td><td class="r"><b>${money(a.amt, cur)}</b></td><td class="r">${st ? (st.bal ? money(st.bal, a.inv.currency) : '<b style="color:#3F8A1D">Settled</b>') : '—'}</td></tr>`; }).join('')}</tbody></table>` : `<div class="glass" style="margin-top:20px"><div class="k">For</div><div style="margin-top:4px;font-weight:600">${esc(d.memo || 'Payment on account')}</div></div>`}
 <div class="sum" style="margin-top:26px"><div class="qr-wrap">${qr ? `<div class="qr">${qr}</div>` : ''}<div class="t"><b style="color:#16181a">Verify this receipt</b><br>Scan to read the receipt number,<br>amount, date and payer.${d.memo && allocs.length ? '<br><br><b style="color:#16181a">Note:</b> ' + esc(d.memo) : ''}</div></div>
-<div style="position:relative;width:160px;height:160px;transform:rotate(-8deg);margin-right:24px">${seal('PLATINUM EXPRESS · PAYMENT RECEIVED · THANK YOU', fDate(d.date).toUpperCase())}</div></div>
+${d.stamp === 'none' ? '' : d.stamp === 'paid' ? `<div style="margin-right:20px">${paidStamp(fDate(d.date))}</div>` : `<div style="position:relative;width:160px;height:160px;transform:rotate(-8deg);margin-right:24px">${seal('PLATINUM EXPRESS · PAYMENT RECEIVED · THANK YOU', fDate(d.date).toUpperCase())}</div>`}</div>
 <div class="sign"><div>Received by${s.signName ? ' · ' + esc(s.signName) : ''}</div><div>${esc(s.signTitle || 'Accounts')} signature &amp; stamp</div></div>
 <p style="margin-top:22px;font:italic 600 13px Urbanist,sans-serif;color:#4E9A27">${esc(s.receiptNote)}</p><div class="pad-b"></div></div>`;
   } else if (d.kind === 'waybill') {
@@ -168,7 +179,7 @@ ${d.notes ? `<div class="glass" style="margin-top:18px"><div class="k">Instructi
     const refInv = isC ? byId('docs', d.inv) : null;
     body = `<div class="sh-body"><div class="sh-meta">${partyBlock(d, isQ ? 'Prepared for' : isC ? 'Credited to' : 'Bill to')}<div class="glass sh-det"><div><div class="k">${isQ ? 'Quote date' : 'Invoice date'}</div><div class="v">${fDate(d.date)}</div></div><div><div class="k">${isQ ? 'Valid until' : isC ? 'Against invoice' : 'Due date'}</div><div class="v">${isC ? esc(refInv?.no || '—') : fDate(d.due)}</div></div><div><div class="k">Order / PO</div><div class="v">${esc(d.po || '—')}</div></div><div><div class="k">Currency</div><div class="v">${esc(cur)}</div></div></div></div>
 ${itemsTable(d)}
-<div class="sum"><div class="notes">${st && st.k === 'paid' ? `<div style="position:relative;width:150px;height:150px;transform:rotate(-10deg);margin:-6px 0 8px">${seal('PLATINUM EXPRESS · PAID IN FULL · THANK YOU', 'PAID')}</div>` : ''}${d.notes ? `<div class="k">Notes</div><div style="margin:4px 0 12px">${esc(d.notes)}</div>` : ''}<div class="k">Terms</div><div style="margin-top:4px">${esc(d.terms || (isQ ? s.quoteTerms : s.terms))}</div></div>${totalsBlock(d, isQ ? 'Quoted total' : isC ? 'Credit total' : 'Total due')}</div>
+<div class="sum"><div class="notes">${d.stamp === 'paid' || (d.stamp !== 'none' && st && st.k === 'paid') ? `<div style="margin:6px 0 34px 6px">${paidStamp(st && st.k === 'paid' ? 'Paid in full' : fDate(d.paidOn || d.date))}</div>` : ''}${d.notes ? `<div class="k">Notes</div><div style="margin:4px 0 12px">${esc(d.notes)}</div>` : ''}<div class="k">Terms</div><div style="margin-top:4px">${esc(d.terms || (isQ ? s.quoteTerms : s.terms))}</div></div>${totalsBlock(d, isQ ? 'Quoted total' : isC ? 'Credit total' : 'Total due')}</div>
 ${st && st.paid ? `<div style="display:flex;justify-content:flex-end"><div class="tot"><div class="l"><span>Paid to date</span><b>− ${money(st.paid, cur)}</b></div><div class="due-box"><span>Balance outstanding</span><span>${money(st.bal, cur)}</span></div></div></div>` : ''}
 ${isC ? '' : bankBlock()}
 ${isQ ? `<div class="sign"><div>Accepted for the client (name &amp; signature)</div><div>Date</div><div>For ${esc(s.short)}</div></div>` : `<div class="sign"><div>Prepared by${s.signName ? ' · ' + esc(s.signName) : ''}</div><div>Authorised signature &amp; stamp</div></div>`}
