@@ -38,8 +38,8 @@ function confirmBox(msg, ok = 'Confirm', danger) {
     $('#mno').onclick = () => done(false); $('#myes').onclick = () => done(true); $('#myes').focus();
   });
 }
-function openDrawer(html, wide) { const d = $('#drawer'); d.innerHTML = html; d.classList.toggle('wide', !!wide); d.classList.add('on'); $('#scrim').classList.add('on'); setTimeout(() => (d.querySelector('[autofocus]') || d.querySelector('.inp'))?.focus(), 300); }
-function closeDrawer() { $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); A.ed = null; A.view = null; }
+function openDrawer(html, wide) { const d = $('#drawer'); d.innerHTML = html; d.classList.remove('xwide'); d.classList.toggle('wide', !!wide); d.classList.add('on'); $('#scrim').classList.add('on'); setTimeout(() => (d.querySelector('[autofocus]') || d.querySelector('.inp'))?.focus(), 300); }
+function closeDrawer() { $('#drawer').classList.remove('on', 'xwide'); $('#scrim').classList.remove('on'); A.ed = null; A.view = null; }
 function period(key = A.period) {
   const t = today(), y = +t.slice(0, 4), m = +t.slice(5, 7);
   const ms = (yy, mm) => `${yy}-${String(mm).padStart(2, '0')}-01`, me = (yy, mm) => new Date(Date.UTC(yy, mm, 0)).toISOString().slice(0, 10);
@@ -155,7 +155,7 @@ ${isC ? `<label class="f">Against invoice<select class="inp" name="inv">${opts([
 <label class="f wf">Terms<textarea class="inp" name="terms" placeholder="${esc(d.kind === 'quote' ? S.settings.quoteTerms : S.settings.terms)}">${esc(d.terms || '')}</textarea></label></div>
 <div class="etot" id="edTot"></div></div>
 <div class="df"><span class="small mut" id="edMsg"></span><span class="sp"></span><button class="btn" data-a="close">Cancel</button><button class="btn pri" data-a="savedoc">Save ${esc(K.t.toLowerCase())}</button></div>`, true);
-  drawLines(); edTotals();
+  drawLines(); edTotals(); attachPreview();
 }
 function drawLines() {
   const d = A.ed; $('#lines').innerHTML = d.items.map((it, i) => `<tr data-i="${i}"><td><input class="inp" data-f="desc" value="${esc(it.desc)}" placeholder="What you are charging for" aria-label="Description"><input class="inp" data-f="note" value="${esc(it.note || '')}" placeholder="Detail (optional)" style="margin-top:4px;min-height:34px;font-size:13.5px" aria-label="Detail"></td>
@@ -194,14 +194,14 @@ function editReceipt() {
 <label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="deposit" ${d.deposit ? 'checked' : ''} style="width:20px;height:20px"> Advance deposit (not for an invoice yet)</label></div>
 <div class="sec-h" style="margin-top:22px"><h2>Apply to invoices</h2><span class="sp"></span><button class="btn sm" data-a="autoalloc">Apply oldest first</button></div><div id="alloc"></div></div>
 <div class="df"><span class="small mut" id="edMsg"></span><span class="sp"></span><button class="btn" data-a="close">Cancel</button><button class="btn pri" data-a="savercpt">Save receipt</button></div>`);
-  drawAlloc();
+  drawAlloc(); attachPreview();
 }
 function drawAlloc() {
   const d = A.ed; const cid = $('#rcClient')?.value || d.client;
   const open = docsOf('invoice').filter(i => i.client === cid && !i.void && (invState(i).bal > 0 || (d.alloc || []).some(a => a.inv === i.id))).sort((a, b) => a.date.localeCompare(b.date));
   const cur = a => (d.alloc || []).find(x => x.inv === a)?.amt || '';
   $('#alloc').innerHTML = !cid ? '<p class="mut">Choose who paid to see their open invoices.</p>' : open.length ? `<table><thead><tr><th>Invoice</th><th>Date</th><th class="r">Balance</th><th style="width:160px">Apply</th></tr></thead><tbody>${open.map(i => { const own = +cur(i.id) || 0; return `<tr><td><b>${esc(i.no)}</b></td><td>${fDate(i.date)}</td><td class="r num">${money(invState(i).bal + own, i.currency)}</td><td><input class="inp" type="number" step="0.01" data-alloc="${esc(i.id)}" data-max="${invState(i).bal + own}" value="${esc(cur(i.id))}" aria-label="Amount for ${esc(i.no)}"></td></tr>`; }).join('')}</tbody></table><p class="small mut" id="allocSum"></p>` : '<p class="mut">This client has no unpaid invoices — the payment will be held on their account.</p>';
-  allocSum();
+  allocSum(); schedulePreview();
 }
 function allocSum() { const s = $$('[data-alloc]').reduce((t, i) => t + (+i.value || 0), 0); const a = +($('#rcAmt')?.value) || 0; const e = $('#allocSum'); if (e) e.textContent = `Applied ${money(s)} of ${money(a)}${a - s > 0.004 ? ' · ' + money(a - s) + ' stays as credit on account' : a - s < -0.004 ? ' · more than received!' : ''}`; }
 async function saveReceipt() {
@@ -228,6 +228,7 @@ function editWaybill() {
 <button class="btn sm" data-a="addcargo" style="margin-top:8px">${ico('plus')}Add cargo line</button>
 <label class="f" style="margin-top:16px">Instructions<textarea class="inp" name="notes">${esc(d.notes || '')}</textarea></label></div>
 <div class="df"><span class="small mut" id="edMsg"></span><span class="sp"></span><button class="btn" data-a="close">Cancel</button><button class="btn pri" data-a="savewb">Save delivery note</button></div>`, true);
+  attachPreview();
 }
 const readCargo = () => $$('#cargo tr').map(tr => { const o = {}; $$('[data-c]', tr).forEach(i => o[i.dataset.c] = i.value.trim()); return o; });
 async function saveWaybill() {
@@ -410,3 +411,29 @@ function settings() {
 <div class="sec-h" style="margin-top:20px"><h2>Recent activity</h2></div><div id="logl">${logs.map(l => `<div class="list-row small"><span class="mut nw" style="width:130px">${fDate(l.at.slice(0, 10))} ${l.at.slice(11, 16)}</span><span style="flex:1">${esc(l.action)} <b>${esc(l.ref)}</b></span><span class="mut">${esc(l.who || '')}</span></div>`).join('') || '<p class="mut">Nothing yet.</p>'}</div></div></div>`;
 }
 async function nameLog() { if (!S.user || A.tab !== 'settings') return; const ids = [...new Set($$('[data-uid]').map(e => e.dataset.uid).filter(Boolean))]; if (!ids.length) return; try { const ps = await S.user.profiles(ids); $$('[data-uid]').forEach(e => { const p = ps[e.dataset.uid]; e.textContent = p?.name || ''; }); } catch { } }
+
+/* ---------- live document preview inside every editor ---------- */
+function attachPreview() {
+  const db = $('#edf'); if (!db || db.classList.contains('ed-split')) return;
+  const f = document.createElement('div'); f.className = 'ed-form'; while (db.firstChild) f.appendChild(db.firstChild);
+  const pv = document.createElement('div'); pv.className = 'ed-prev';
+  pv.innerHTML = `<div class="ed-ph"><span class="pill p-ok">Live preview</span><span class="small mut">Updates as you type — this is how it prints and downloads</span></div><div class="preview-wrap" id="epw"><div class="preview-scale" id="eps"></div></div>`;
+  db.classList.add('ed-split'); db.append(f, pv); $('#drawer').classList.add('xwide'); livePreview();
+}
+function draftFromForm() {
+  const d = clean(A.ed); const f = form($('#edf'));
+  if (['quote', 'proforma', 'invoice', 'credit'].includes(d.kind)) { syncLines(); Object.assign(d, pickEd()); d.items = clean(A.ed.items).filter(i => i.desc || +i.rate); if (!d.items.length) d.items = [{ desc: 'Your first line appears here', qty: 1, unit: 'trip', rate: 0 }]; }
+  if (d.kind === 'receipt') { Object.assign(d, { client: f.client, date: f.date, method: f.method, amount: r2(f.amount), currency: f.currency, fx: +f.fx || 1, ref: f.ref, charges: r2(f.charges), memo: f.memo, deposit: f.deposit }); d.alloc = d.deposit ? [] : $$('[data-alloc]').map(i => ({ inv: i.dataset.alloc, amt: r2(i.value) })).filter(a => a.amt > 0); }
+  if (d.kind === 'waybill') { Object.assign(d, f); d.cargo = readCargo().filter(c => c.desc); }
+  if (d.client === '__new') d.client = '';
+  const c = byId('clients', d.client); d.cs = c ? { name: c.name, contact: c.contact, address: c.address, phone: c.phone, email: c.email, tpin: c.tpin } : { name: 'Choose a client' };
+  if (!d.no) d.no = nextNo(d.kind, d.date || today());
+  d._preview = true; return d;
+}
+let _pvT;
+function schedulePreview() { clearTimeout(_pvT); _pvT = setTimeout(livePreview, 120); }
+function livePreview() {
+  const box = $('#eps'); if (!box || !A.ed) return;
+  try { box.innerHTML = renderDoc(draftFromForm()); } catch (e) { console.error(e); return; }
+  const w = $('#epw'); const s = Math.min(1, (w.clientWidth - 32) / 794); box.style.transform = `scale(${s})`; box.style.transformOrigin = 'top left'; box.style.width = 794 * s + 'px'; box.style.height = box.firstElementChild.offsetHeight * s + 'px';
+}

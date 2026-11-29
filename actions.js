@@ -34,11 +34,11 @@ const ACT = {
   convert: b => convertDoc(byId('docs', b.dataset.id)),
   mkcredit: b => { const inv = byId('docs', b.dataset.id); const d = blankDoc('credit', inv.client); Object.assign(d, { inv: inv.id, items: clean(inv.items), currency: inv.currency, fx: inv.fx, vatRate: inv.vatRate, src: inv.id, notes: 'Credit against ' + inv.no }); editDoc(d); },
   qstat: async b => { const d = byId('docs', A.view); await put('docs', { ...d, status: b.dataset.k }); logIt('Quote ' + b.dataset.k, d.no); },
-  addline: () => { syncLines(); A.ed.items.push({ desc: '', qty: 1, unit: 'trip', rate: '', acc: '4000', veh: '', vat: true }); drawLines(); edTotals(); $$('#lines [data-f=desc]').pop()?.focus(); },
-  preset: b => { syncLines(); const p = b.dataset.k; const m = { 'Haulage: Lusaka → Ndola': ['trip', '4000'], 'Truck hire per day': ['day', '4010'], 'Tipper hire per load': ['load', '4020'], 'Excavator hire per hour': ['hour', '4020'], 'Fuel tanker transport per litre': ['litre', '4040'] }[p]; const empty = A.ed.items.find(i => !i.desc && !i.rate); const it = { desc: p, qty: 1, unit: m[0], rate: '', acc: m[1], veh: '', vat: true }; if (empty) Object.assign(empty, it); else A.ed.items.push(it); drawLines(); edTotals(); },
-  rmline: b => { syncLines(); A.ed.items.splice(+b.dataset.i, 1); if (!A.ed.items.length) A.ed.items.push({ desc: '', qty: 1, unit: 'trip', rate: '', acc: '4000', vat: true }); drawLines(); edTotals(); },
+  addline: () => { syncLines(); A.ed.items.push({ desc: '', qty: 1, unit: 'trip', rate: '', acc: '4000', veh: '', vat: true }); drawLines(); edTotals(); schedulePreview(); $$('#lines [data-f=desc]').pop()?.focus(); },
+  preset: b => { syncLines(); const p = b.dataset.k; const m = { 'Haulage: Lusaka → Ndola': ['trip', '4000'], 'Truck hire per day': ['day', '4010'], 'Tipper hire per load': ['load', '4020'], 'Excavator hire per hour': ['hour', '4020'], 'Fuel tanker transport per litre': ['litre', '4040'] }[p]; const empty = A.ed.items.find(i => !i.desc && !i.rate); const it = { desc: p, qty: 1, unit: m[0], rate: '', acc: m[1], veh: '', vat: true }; if (empty) Object.assign(empty, it); else A.ed.items.push(it); drawLines(); edTotals(); schedulePreview(); },
+  rmline: b => { syncLines(); A.ed.items.splice(+b.dataset.i, 1); if (!A.ed.items.length) A.ed.items.push({ desc: '', qty: 1, unit: 'trip', rate: '', acc: '4000', vat: true }); drawLines(); edTotals(); schedulePreview(); },
   savedoc: () => saveDoc().then(async () => { if (A.convertFrom) { const s = byId('docs', A.convertFrom); if (s) await put('docs', { ...s, converted: true, status: s.kind === 'quote' ? 'accepted' : s.status }); A.convertFrom = null; } }),
-  autoalloc: () => { let left = +($('#rcAmt').value) || 0; $$('[data-alloc]').forEach(i => { const m = +i.dataset.max; const v = Math.min(m, left); i.value = v > 0 ? r2(v) : ''; left = r2(left - Math.max(v, 0)); }); allocSum(); },
+  autoalloc: () => { setTimeout(schedulePreview, 0); let left = +($('#rcAmt').value) || 0; $$('[data-alloc]').forEach(i => { const m = +i.dataset.max; const v = Math.min(m, left); i.value = v > 0 ? r2(v) : ''; left = r2(left - Math.max(v, 0)); }); allocSum(); },
   savercpt: () => saveReceipt(),
   addcargo: () => { const c = readCargo(); c.push({ desc: '', qty: '', unit: 't', weight: '', seal: '' }); A.ed.cargo = c; Object.assign(A.ed, form($('#edf'))); editWaybill(); },
   rmcargo: b => { const c = readCargo(); c.splice(+b.dataset.i, 1); A.ed.cargo = c; Object.assign(A.ed, form($('#edf'))); editWaybill(); },
@@ -91,6 +91,7 @@ document.addEventListener('input', e => {
   if (t.closest('#edf') && A.ed && $('#edTot')) edTotals();
   if (t.dataset.alloc !== undefined || t.id === 'rcAmt') allocSum();
   if (t.closest('#jl')) jsum();
+  if ($('#eps') && t.closest('#edf')) schedulePreview();
 });
 document.addEventListener('change', async e => {
   const t = e.target;
@@ -99,13 +100,14 @@ document.addEventListener('change', async e => {
   if (t.id === 'rcClient') { A.ed.client = t.value; A.ed.alloc = []; drawAlloc(); }
   if (t.id === 'edCur') { $('#fxw').classList.toggle('hide', t.value === 'ZMW'); A.ed.currency = t.value; edTotals(); $$('#lines tr').forEach(tr => { const it = A.ed.items[+tr.dataset.i]; $('[data-amt]', tr).textContent = money((+it.qty || 0) * (+it.rate || 0), t.value); }); }
   if (t.closest('#lines')) { syncLines(); edTotals(); }
+  if ($('#eps') && t.closest('#edf')) schedulePreview();
   if (t.id === 'glacc') { A.ledger = t.value; render(); }
   if (t.dataset.rolesel) { const { error } = await S.sb.rpc('pe_set_role', { target: t.dataset.rolesel, new_role: t.value }); if (error) { toast(error.message); } else { toast('Role updated'); logIt('Changed staff role', ROLE_NAMES[t.value]); } loadStaff(); }
   if (t.id === 'restore' && t.files[0]) {
     try { const o = JSON.parse(await t.files[0].text()); if (o.app !== 'platinum-books') throw 0; if (!await confirmBox('Restore this backup? Records with the same ID are replaced; nothing is deleted.', 'Restore')) return; for (const c of COLS) for (const x of (o[c] || [])) await put(c, x); if (o.settings) await saveSettings(o.settings); toast('Backup restored'); } catch { toast('That file is not a Platinum Books backup'); }
   }
 });
-addEventListener('resize', () => fitPreview());
+addEventListener('resize', () => { fitPreview(); livePreview(); });
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h && h !== A.tab && NAV.some(n => n && n[0] === h)) { A.tab = h; render(); } });
 
 function exportCSV(k) {
