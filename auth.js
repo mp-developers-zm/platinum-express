@@ -22,7 +22,7 @@ function showAuth(view, note) {
   if (view === 'offline') body = `<button class="btn pri big" data-auth="reload">Reload</button>`;
   a.innerHTML = `<div class="auth-bg">${tireMark("left:-8vw;bottom:2vh;width:125vw;max-width:none;transform:rotate(-9deg);opacity:.75")}</div><div class="auth-card card" role="dialog" aria-labelledby="ah">
 <div class="auth-brand">${MARK('auth')}<div><b>Platinum <span>Express</span></b><i>LOGISTICS LIMITED · BOOKS</i></div></div>
-<h1 id="ah">${h}</h1><p class="mut">${p}</p><p class="amsg" id="amsg" role="alert">${note ? esc(note) : ''}</p>${body}</div>
+<h1 id="ah">${h}</h1><p class="mut">${p}</p><p class="amsg" id="amsg" role="alert">${note ? esc(note) : ''}</p>${body}<div class="mp-credit mp-auth"><span>Developed by</span><span class="mp-chip"><img src="mp-developers.png" alt="M&amp;P Developers — Web, Security, Software"></span></div></div>
 <div class="auth-foot">Built by M&amp;P Developers</div>`;
   a.classList.add('on'); document.body.classList.add('locked');
   setTimeout(() => a.querySelector('input')?.focus(), 50);

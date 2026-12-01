@@ -267,3 +267,16 @@ body[data-role=clerk] [data-a=void],body[data-role=clerk] [data-a=delete],body[d
 .ed-split .lines .inp{padding:8px 8px}
 
 .ico16{display:inline-flex;opacity:.45}.ico16 svg{width:16px;height:16px}
+
+/* M&P Developers credit */
+.mainwrap{min-width:0;display:flex;flex-direction:column;min-height:100vh}
+.mp-credit{display:flex;align-items:center;gap:10px;font:600 10.5px/1 var(--fd);letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
+.mp-chip{display:inline-flex;align-items:center;background:#fff;border-radius:10px;padding:5px 10px;box-shadow:0 0 0 1px var(--line)}
+.mp-chip img{display:block;width:auto}
+.mp-top{justify-content:flex-end;padding:12px clamp(16px,3vw,40px) 0;max-width:1500px;width:100%}
+.mp-top img{height:24px}
+.mp-foot{margin-top:auto;justify-content:center;flex-wrap:wrap;padding:20px 16px 28px;border-top:1px solid var(--line)}
+.mp-foot img{height:32px}
+.mp-auth{justify-content:center;flex-wrap:wrap;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.mp-auth img{height:26px}
+@media print{.mp-credit{display:none!important}}
