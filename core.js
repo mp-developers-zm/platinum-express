@@ -17,7 +17,7 @@ const kmoney = n => { const v = Math.abs(n); const s = v >= 1e6 ? (v / 1e6).toFi
 /* ---------- reference data ---------- */
 const ACCOUNTS = [
   ['1000', 'Cash on hand', 'asset'], ['1010', 'Bank — Stanbic', 'asset'], ['1020', 'Mobile money', 'asset'],
-  ['1100', 'Accounts receivable (debtors)', 'asset'], ['1200', 'VAT input (claimable)', 'asset'], ['1300', 'Prepayments & deposits', 'asset'],
+  ['1100', 'Accounts receivable (debtors)', 'asset'], ['1200', 'VAT input (claimable)', 'asset'], ['1300', 'Prepayments & deposits', 'asset'], ['1310', 'Driver advances (imprest)', 'asset'], ['1400', 'Spare parts & tyre stock', 'asset'],
   ['1500', 'Vehicles, trucks & plant', 'asset'], ['1510', 'Accumulated depreciation', 'asset'], ['1520', 'Office equipment', 'asset'],
   ['2000', 'Accounts payable (suppliers)', 'liability'], ['2100', 'VAT output (payable to ZRA)', 'liability'], ['2200', 'PAYE & NAPSA payable', 'liability'],
   ['2300', 'Loans & asset finance', 'liability'], ['2400', 'Customer deposits', 'liability'],
@@ -28,11 +28,11 @@ const ACCOUNTS = [
   ['5030', 'Driver allowances & per diem', 'expense'], ['5040', 'Salaries & wages', 'expense'], ['5050', 'Tolls, road & border fees', 'expense'],
   ['5060', 'Insurance', 'expense'], ['5070', 'Licences, permits & road tax', 'expense'], ['5080', 'Office & admin', 'expense'],
   ['5090', 'Rent & utilities', 'expense'], ['5100', 'Bank charges', 'expense'], ['5110', 'Depreciation', 'expense'],
-  ['5120', 'Tracking & GPS', 'expense'], ['5130', 'Subcontracted transport', 'expense'], ['5140', 'Other expenses', 'expense']
+  ['5120', 'Tracking & GPS', 'expense'], ['5130', 'Subcontracted transport', 'expense'], ['5140', 'Other expenses', 'expense'], ['5150', 'Loan interest & finance charges', 'expense'], ['5045', 'Employer NAPSA & NHIMA', 'expense']
 ];
 const SERVICES = [['4000', 'Haulage / transport'], ['4010', 'Vehicle hire / leasing'], ['4020', 'Plant & equipment hire'], ['4040', 'Tanker / fuel transport'], ['4030', 'Other']];
 const EXP_CATS = ACCOUNTS.filter(a => a[2] === 'expense').map(a => [a[0], a[1]]);
-const PAY = { cash: ['1000', 'Cash'], bank: ['1010', 'Bank transfer'], cheque: ['1010', 'Cheque'], momo: ['1020', 'Mobile money'], card: ['1010', 'Card'] };
+const PAY = { cash: ['1000', 'Cash'], bank: ['1010', 'Bank transfer'], cheque: ['1010', 'Cheque'], momo: ['1020', 'Mobile money'], card: ['1010', 'Card'], advance: ['1310', 'Driver advance (imprest)'] };
 const KINDS = {
   quote: { t: 'Quotation', p: 'QUO', pl: 'Quotations' },
   proforma: { t: 'Pro-forma Invoice', p: 'PRO', pl: 'Pro-formas' },
@@ -57,7 +57,7 @@ const allAccounts = () => [...ACCOUNTS, ...(S.settings.customAccounts || [])].so
 
 /* ---------- store (Supabase) ---------- */
 const SB_URL = 'https://asctcxkbhfigfdggksgi.supabase.co', SB_KEY = 'sb_publishable_JTrh7-6VogQwvCbNBntjeA_0HixxcgV', T_REC = 'pe_records', T_PROF = 'pe_profiles';
-const COLS = ['clients', 'docs', 'expenses', 'vehicles', 'drivers', 'journals', 'log'];
+const COLS = ['clients', 'docs', 'expenses', 'vehicles', 'drivers', 'journals', 'log', 'trips', 'advances', 'services', 'tyres', 'papers', 'loans', 'parts', 'payruns', 'suppliers'];
 const S = { settings: { ...DEFAULTS }, mode: 'starting', sb: null, session: null, me: null, profile: null, role: 'none', canWrite: false, loaded: 0, stale: false, staff: [] };
 COLS.forEach(c => S[c] = []);
 const ROLE_NAMES = { admin: 'Admin', accounts: 'Accounts', clerk: 'Clerk', viewer: 'View only', pending: 'Waiting for approval', disabled: 'Disabled' };
@@ -96,7 +96,7 @@ async function loadAll() {
   const timer = setTimeout(() => { S.stale = true; onChange(); }, 12000);
   try {
     const all = []; for (let from = 0; ; from += 1000) {
-      const { data, error } = await S.sb.from(T_REC).select('col,id,data').range(from, from + 999);
+      const { data, error } = await S.sb.from(T_REC).select('col,id,data').neq('col', 'files').range(from, from + 999);
       if (error) throw error; all.push(...data); if (data.length < 1000) break;
     }
     COLS.forEach(c => S[c] = []);

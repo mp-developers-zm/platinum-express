@@ -1,6 +1,7 @@
 /* Platinum Books — actions, sample data, boot */
 'use strict';
 function newOf(kind, client) {
+  if (XNEW[kind]) return XNEW[kind](client);
   if (kind === 'client') return editClient();
   if (kind === 'expense') return editExpense();
   if (kind === 'vehicle') return editVehicle();
@@ -51,8 +52,8 @@ const ACT = {
   stmt: b => { const [f, t] = period('year'); const st = statement(b.dataset.id, f, t); docPDF({ id: 'st' + b.dataset.id, kind: 'statement', no: 'STATEMENT · ' + today(), client: b.dataset.id, from: f, to: t, st, date: today() }); },
   expense: b => editExpense(byId('expenses', b.dataset.id)),
   vat16: () => { const a = +$('#xamt').value || 0; $('#xvat').value = r2(a * (S.settings.vatRate || 16) / (100 + (+S.settings.vatRate || 16))); },
-  saveexp: async () => { const f = form($('#xf')); if (!(+f.amount > 0)) return $('#edMsg').textContent = 'Enter the amount.'; const x = { ...A.xDraft, ...f, amount: r2(f.amount), vat: r2(f.vat) }; if (x.vat > x.amount) return $('#edMsg').textContent = 'VAT cannot be more than the amount.'; const isNew = !x.createdAt; await put('expenses', x); logIt(isNew ? 'Added expense' : 'Edited expense', (x.vendor || acc(x.cat)[1]) + ' ' + money(x.amount));
-    if (x.veh && +x.odo) { const v = byId('vehicles', x.veh); if (v && +x.odo > (+v.odo || 0)) await put('vehicles', { ...v, odo: +x.odo }); } toast('Expense saved'); closeDrawer(); },
+  saveexp: async () => { const f = form($('#xf')); if (!(+f.amount > 0)) return $('#edMsg').textContent = 'Enter the amount.'; const x = { ...A.xDraft, ...f, amount: r2(f.amount), vat: r2(f.vat) }; if (x.vat > x.amount) return $('#edMsg').textContent = 'VAT cannot be more than the amount.'; if (x.paidFrom === 'advance' && !x.drv) return $('#edMsg').textContent = 'Choose the driver whose advance paid for this.'; const isNew = !x.createdAt; await put('expenses', x); logIt(isNew ? 'Added expense' : 'Edited expense', (x.vendor || acc(x.cat)[1]) + ' ' + money(x.amount));
+    if (x.veh && +x.odo) { const v = byId('vehicles', x.veh); if (v && +x.odo > (+v.odo || 0)) await put('vehicles', { ...v, odo: +x.odo }); } toast('Expense saved'); if (x.trip && A.tview === x.trip) viewTrip(x.trip); else closeDrawer(); },
   xdel: async b => { if (!await confirmBox('Delete this expense?', 'Delete', 1)) return; await del('expenses', b.dataset.id); logIt('Deleted expense'); closeDrawer(); },
   settle: async b => { const x = byId('expenses', b.dataset.id); if (!await confirmBox(`Mark ${money(x.amount)} to ${x.vendor || 'supplier'} as paid from the bank today?`, 'Mark paid')) return; await put('expenses', { ...x, settled: today(), settledFrom: 'bank' }); logIt('Paid supplier bill', x.vendor); },
   vehicle: b => editVehicle(byId('vehicles', b.dataset.id)),
@@ -73,6 +74,7 @@ const ACT = {
   sample: async () => { if (!can('settings')) return toast('Only an admin can load sample data'); if (S.docs.some(d => !d.sample) || S.clients.some(c => !c.sample)) { if (!await confirmBox('You already have real records. Add sample records alongside them?', 'Add sample')) return; } await loadSample(); toast('Sample data loaded — clear it in Settings before going live'); },
   clearsample: async () => { if (!can('settings')) return toast('Only an admin can load sample data'); if (!await confirmBox('Remove every sample record? Your own records stay.', 'Clear sample', 1)) return; for (const c of COLS) for (const x of S[c].filter(x => x.sample)) await del(c, x.id); toast('Sample data cleared'); }
 };
+Object.assign(ACT, XACT);
 function syncLines() {
   if (!A.ed || !$('#lines')) return;
   $$('#lines tr').forEach(tr => { const it = A.ed.items[+tr.dataset.i]; if (!it) return; $$('[data-f]', tr).forEach(i => { const k = i.dataset.f; it[k] = i.type === 'checkbox' ? i.checked : (k === 'qty' || k === 'rate') ? i.value : i.value; }); });
@@ -162,6 +164,7 @@ async function loadSample() {
   const X = [[-70, '5000', 'Puma Energy', 'Diesel', 9800, 1, 's-v1', 'cash', 420], [-60, '5010', 'Afri-Truck Services', 'Brake overhaul', 7400, 1, 's-v2', 'bank'], [-45, '5040', 'Payroll', 'Driver wages', 18500, 0, '', 'bank'], [-38, '5000', 'Total Energies', 'Diesel', 14600, 1, 's-v2', 'bank', 620], [-35, '5050', 'RDA toll gates', 'Tolls Lusaka–Kitwe', 1350, 0, 's-v2', 'cash'], [-30, '5060', 'Madison Insurance', 'Fleet insurance', 22000, 0, '', 'bank'], [-22, '5020', 'Tyre World', '2 steer tyres', 11600, 1, 's-v1', 'credit'], [-18, '5000', 'Puma Energy', 'Diesel', 12100, 1, 's-v3', 'bank', 520], [-14, '5030', 'Drivers', 'Per diem Kitwe trips', 2400, 0, 's-v2', 'cash'], [-10, '5040', 'Payroll', 'Driver wages', 18500, 0, '', 'bank'], [-6, '5000', 'Puma Energy', 'Diesel', 8900, 1, 's-v1', 'momo', 380], [-4, '5120', 'Tracker Zambia', 'GPS subscription', 1200, 1, '', 'bank'], [-2, '5090', 'Jubilee Court', 'Office rent', 8000, 0, '', 'bank']];
   let n = 0; for (const [d, cat, vendor, desc, amount, v, veh, paidFrom, litres] of X) await put('expenses', { id: 's-x' + (++n), date: D(d), cat, vendor, desc, amount, vat: v ? r2(amount * 16 / 116) : 0, veh, paidFrom, litres: litres || '', ...sm });
   await put('journals', { id: 's-j1', no: 'JNL-0001', date: D(-90), memo: 'Opening balances (sample)', lines: [{ a: '1010', dr: 185000, cr: 0 }, { a: '1000', dr: 40000, cr: 0 }, { a: '1500', dr: 2450000, cr: 0 }, { a: '2300', dr: 0, cr: 900000 }, { a: '3000', dr: 0, cr: 1775000 }], ...sm });
+  await xSample(D, sm);
   logIt('Loaded sample data');
 }
 

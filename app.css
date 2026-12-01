@@ -265,3 +265,5 @@ body[data-role=clerk] [data-a=void],body[data-role=clerk] [data-a=delete],body[d
 .ed-split .lines th[style*="width:80px"],.ed-split .lines th[style*="width:90px"]{width:68px!important}
 .ed-split .lines th[style*="width:130px"]{width:104px!important}
 .ed-split .lines .inp{padding:8px 8px}
+
+.ico16{display:inline-flex;opacity:.45}.ico16 svg{width:16px;height:16px}
