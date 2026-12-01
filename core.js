@@ -1,5 +1,7 @@
 /* Platinum Books — core: store, numbers, accounting */
 'use strict';
+/* refuse to run inside another site's frame (clickjacking) */
+if (window.top !== window.self) { document.documentElement.style.display = 'none'; try { window.top.location = window.self.location.href; } catch { } throw new Error('Framed'); }
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -314,4 +316,8 @@ function amountWords(v, c = 'ZMW') {
 }
 
 /* ---------- csv ---------- */
-const csv = rows => rows.map(r => r.map(v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n');
+/* links typed by staff: only real web addresses, never javascript: or data: */
+const safeUrl = u => { try { const x = new URL(String(u || '').trim()); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
+/* spreadsheet formula injection guard for CSV exports */
+const csvCell = v => { const s = String(v ?? ''); return /^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) ? "'" + s : s; };
+const csv = rows => rows.map(r => r.map(v => { const s = csvCell(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n');

@@ -192,8 +192,8 @@ ${isQ ? `<div class="sign"><div>Accepted for the client (name &amp; signature)</
 let _libs, _fontCSS;
 function loadLibs() {
   if (_libs) return _libs;
-  const add = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
-  _libs = Promise.all([add('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'), add('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')]);
+  const add = (src, sri) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.integrity = sri; s.crossOrigin = 'anonymous'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  _libs = Promise.all([add('https://cdn.jsdelivr.net/npm/html-to-image@1.11.13/dist/html-to-image.js', 'sha384-Tha/42qsYmpYmQ07pX+nJzkKumO0BzKJxK/uzVc7xyBQxVCUgQBhQIG8L7vXK+9C'), add('https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js', 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3')]).catch(e => { _libs = null; throw e; });
   return _libs;
 }
 async function fontCSS() {
@@ -233,3 +233,5 @@ async function saveFile(name, data) {
   if (dl) { try { await dl.save({ filename: name, data }); toast('Saved ' + name); } catch (e) { if (e.code !== 'declined') toast('Download unavailable here (' + e.code + ')'); } return; }
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } catch { toast('Downloads are not available here'); }
 }
+
+{ const s = document.createElement('style'); s.textContent = DOC_CSS_SCOPED; document.head.appendChild(s); }

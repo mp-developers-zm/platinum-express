@@ -7,3 +7,9 @@ Billing, bookkeeping and transport operations for Platinum Express Logistics Lim
 - Static site — host on GitHub Pages from the `main` branch root.
 
 Built by M&P Developers.
+
+## Security (checked 1 Dec 2026)
+- Only the Supabase **publishable** key is in the page; no secrets in code or Git history.
+- Row Level Security on `pe_records` / `pe_profiles`; logged-out visitors are refused; new sign-ups (incl. iSell customers) are `pending` with no access; users can change only their own display name; only an admin can change roles (`pe_set_role`); the owner setup code only works while no admin exists.
+- Content-Security-Policy (scripts only from this site and jsDelivr), Subresource Integrity on every CDN script, frame-busting, safe links (http/https only), uploads limited to photos/PDF and opened only as photo/PDF, CSV formula-injection guard.
+- Libraries: supabase-js 2.120.0, jsPDF 4.2.1, html-to-image 1.11.13, qrcode-generator 1.4.4 (no known advisories). When upgrading one, update its `integrity` hash too.

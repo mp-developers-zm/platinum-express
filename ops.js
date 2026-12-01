@@ -104,7 +104,7 @@ function drawTrip() {
   box.innerHTML = dh(`<span class="num">${esc(x.no)}</span>`, `${pill(s)}<span class="small mut">${esc(clientName(x.client))} · ${esc(x.from)} → ${esc(x.to)}</span>`) +
     `<div class="df" style="border-top:0;border-bottom:1px solid var(--line);flex-wrap:wrap">${x.status !== 'cancelled' && nextSt && !inv ? `<button class="btn pri" data-a="tstat" data-k="${nextSt}">${ico('arrow')}Mark ${TRIP_ST[nextSt][0].toLowerCase()}</button>` : ''}${!inv && x.status === 'delivered' ? `<button class="btn pri" data-a="invtrip" data-id="${esc(x.id)}">${ico('inv')}Invoice this trip</button>` : ''}
 <label class="btn">${ico('up')}${x.pod ? 'Replace POD' : 'Upload signed POD'}<input type="file" accept="image/*,application/pdf" class="hide" data-up="pod" data-id="${esc(x.id)}"></label>${x.pod ? `<button class="btn" data-a="file" data-id="${esc(x.pod.file)}">${ico('eye')}View POD</button>` : ''}
-<button class="btn dk" data-a="tsheet">${ico('dl')}Trip sheet PDF</button>${dn ? `<button class="btn" data-a="open" data-id="${esc(dn.id)}">${ico('wb')}${esc(dn.no)}</button>` : `<button class="btn" data-a="tdn">${ico('wb')}Make delivery note</button>`}${c.phone ? `<a class="btn" target="_blank" rel="noopener" href="${waLink(c.phone, msg)}">${ico('wa')}Update client</a>` : ''}${v?.track ? `<a class="btn" target="_blank" rel="noopener" href="${esc(v.track)}">${ico('pin')}Live tracking</a>` : ''}
+<button class="btn dk" data-a="tsheet">${ico('dl')}Trip sheet PDF</button>${dn ? `<button class="btn" data-a="open" data-id="${esc(dn.id)}">${ico('wb')}${esc(dn.no)}</button>` : `<button class="btn" data-a="tdn">${ico('wb')}Make delivery note</button>`}${c.phone ? `<a class="btn" target="_blank" rel="noopener" href="${waLink(c.phone, msg)}">${ico('wa')}Update client</a>` : ''}${safeUrl(v?.track) ? `<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(safeUrl(v.track))}">${ico('pin')}Live tracking</a>` : ''}
 <span class="sp"></span><button class="btn ghost" data-a="tedit">${ico('edit')}Edit</button>${x.status !== 'cancelled' && !inv ? `<button class="btn ghost bad" data-a="tcancel">Cancel trip</button>` : ''}${can('delete') && !inv ? `<button class="btn ghost bad" data-a="tdel">${ico('trash')}Delete</button>` : ''}</div>
 <div class="db"><div class="grid g4" style="margin-bottom:16px"><div class="card">${kpi('Freight', money(tripFreight(x), x.currency), x.basis !== 'trip' ? `${esc(x.qty || 0)} × ${money(x.rate, x.currency)} ${esc((BASIS.find(b => b[0] === x.basis) || [, ''])[1])}` : 'Flat rate')}</div><div class="card">${kpi('Trip costs', money(co), E.length + ' cost' + (E.length === 1 ? '' : 's'))}</div><div class="card">${kpi('Trip profit', money(fk - co), fk ? Math.round((fk - co) / fk * 100) + '% margin' : '')}</div><div class="card">${kpi('Distance', tripKm(x) ? tripKm(x).toLocaleString() + ' km' : '—', tripKm(x) && co ? money(co / tripKm(x)) + ' cost per km' : '')}</div></div>
 <div class="grid g2" style="margin-bottom:16px"><div class="card pad"><div class="sec-h"><h2>Load</h2></div>${[['Client', esc(clientName(x.client))], ['Cargo', esc(x.cargo || '—') + (x.weight ? ' · ' + esc(x.weight) : '')], ['Loading', esc(x.from) + ' · ' + fDate(x.date)], ['Delivery', esc(x.to) + (x.end ? ' · delivered ' + fDate(x.end) : '')], ['Order / PO', esc(x.po || '—')], ['Invoice', inv ? `<a href="#" data-a="open" data-id="${esc(inv.id)}">${esc(inv.no)}</a> · ${pill(invState(inv))}` : 'Not invoiced'], ['POD', x.pod ? `Received ${fDate(x.pod.at)}${x.pod.name ? ' · ' + esc(x.pod.name) : ''}` : '<span style="color:var(--warn)">Not uploaded</span>']].map(([k, v]) => `<div class="list-row"><span class="mut" style="width:110px">${k}</span><span style="flex:1">${v}</span></div>`).join('')}${x.notes ? `<p class="small mut">${esc(x.notes)}</p>` : ''}</div>
@@ -119,7 +119,7 @@ function tripSheet(x) {
 async function podUpload(id, file) {
   const x = byId('trips', id); if (!x) return;
   const fid = await uploadFile(file, { trip: id, what: 'POD ' + x.no }); if (!fid) return;
-  await put('trips', { ...x, pod: { file: fid, name: file.name, at: today(), by: S.profile?.name || '' }, status: ['booked', 'loading', 'transit'].includes(x.status) ? 'delivered' : x.status, end: x.end || today() });
+  await put('trips', { ...x, pod: { file: fid, name: String(file.name).slice(0, 120), at: today(), by: S.profile?.name || '' }, status: ['booked', 'loading', 'transit'].includes(x.status) ? 'delivered' : x.status, end: x.end || today() });
   logIt('Uploaded POD', x.no); toast('POD saved on ' + x.no);
 }
 function invoiceTrips(client, ids) {
@@ -165,6 +165,7 @@ async function uploadFile(file, meta = {}) {
   if (!S.canWrite) { toast('Your role is view-only'); return null; }
   try {
     let data;
+    if (!/^image\/(jpeg|png|webp|gif|heic|heif)$/.test(file.type) && file.type !== 'application/pdf') { toast('Only photos (JPG, PNG) or PDF files can be attached'); return null; }
     if (/^image\//.test(file.type)) data = await shrinkImage(file);
     else { if (file.size > 2.5e6) { toast('That file is over 2.5 MB — take a photo or scan at lower quality'); return null; } data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
     toast('Uploading…'); const id = 'f' + uid();
@@ -172,12 +173,15 @@ async function uploadFile(file, meta = {}) {
     if (error) { toast('Upload failed — ' + errText(error)); return null; } return id;
   } catch (e) { toast('Could not read that file'); return null; }
 }
+const FILE_OK = /^data:(image\/(jpeg|png|webp|gif)|application\/pdf);base64,[A-Za-z0-9+/=]+$/;
 async function openFile(id) {
-  const w = window.open('', '_blank'); if (w) w.document.write('<p style="font:16px sans-serif;padding:20px">Opening…</p>');
+  const w = window.open('', '_blank'); if (w) { w.opener = null; w.document.write('<p style="font:16px sans-serif;padding:20px">Opening…</p>'); }
   const { data, error } = await S.sb.from(T_REC).select('data').eq('col', 'files').eq('id', id).maybeSingle();
-  if (error || !data) { if (w) w.close(); toast('File not found'); return; }
-  const blob = await (await fetch(data.data.data)).blob(); const u = URL.createObjectURL(blob);
-  if (w) w.location.href = u; else { const a = document.createElement('a'); a.href = u; a.download = data.data.name || 'file'; a.click(); }
+  const src = data?.data?.data || '';
+  if (error || !data || !FILE_OK.test(src)) { if (w) w.close(); toast(error || !data ? 'File not found' : 'That file is not a photo or PDF, so it was not opened'); return; }
+  const type = src.slice(5, src.indexOf(';')); const bin = atob(src.slice(src.indexOf(',') + 1)); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const u = URL.createObjectURL(new Blob([u8], { type })); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  if (w) w.location.href = u; else { const a = document.createElement('a'); a.href = u; a.download = (data.data.name || 'file').replace(/[^\w. -]+/g, '_'); a.click(); }
 }
 
 /* ======================= FUEL ======================= */
@@ -531,7 +535,7 @@ editVehicle = function (v) {
   _editVehicle(v); const g = $('#vf .fg'); if (!g) return; v = A.vDraft;
   g.insertAdjacentHTML('beforeend', `<label class="f">Target km per litre<input class="inp" type="number" step="0.01" name="kmpl" value="${esc(v.kmpl || '')}" placeholder="e.g. 2.4"></label><label class="f w2">Live tracking link (GPS portal)<input class="inp" name="track" value="${esc(v.track || '')}" placeholder="https://…"></label>`);
   if (v.reg) { const svc = S.services.filter(s => s.veh === v.id && !s.void).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5); const T = S.trips.filter(t => t.veh === v.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
-    $('#vf').insertAdjacentHTML('beforeend', `<div class="chips" style="margin-top:16px"><button class="btn sm" data-a="vsvc" data-id="${esc(v.id)}">${ico('plus')}Log service</button><button class="btn sm" data-a="vpaper" data-id="${esc(v.id)}">${ico('doc')}Add document</button>${v.track ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(v.track)}">${ico('pin')}Live tracking</a>` : ''}</div>${svc.length ? `<h3 style="margin:18px 0 6px;font-size:16px">Recent maintenance</h3>${svc.map(s => `<div class="list-row small" style="cursor:pointer" data-a="svc" data-id="${esc(s.id)}"><span class="mut nw" style="width:100px">${fDate(s.date)}</span><span style="flex:1">${esc(s.kind)} · ${esc(s.desc || '')}</span><b class="num">${money(s.cost)}</b></div>`).join('')}` : ''}${T.length ? `<h3 style="margin:18px 0 6px;font-size:16px">Recent trips</h3>${T.map(t => `<div class="list-row small" style="cursor:pointer" data-a="trip" data-id="${esc(t.id)}"><span class="mut nw" style="width:100px">${fDate(t.date)}</span><span style="flex:1">${esc(t.no)} · ${esc(t.from)} → ${esc(t.to)}</span>${pill(tripState(t))}</div>`).join('')}` : ''}`); }
+    $('#vf').insertAdjacentHTML('beforeend', `<div class="chips" style="margin-top:16px"><button class="btn sm" data-a="vsvc" data-id="${esc(v.id)}">${ico('plus')}Log service</button><button class="btn sm" data-a="vpaper" data-id="${esc(v.id)}">${ico('doc')}Add document</button>${safeUrl(v.track) ? `<a class="btn sm" target="_blank" rel="noopener noreferrer" href="${esc(safeUrl(v.track))}">${ico('pin')}Live tracking</a>` : ''}</div>${svc.length ? `<h3 style="margin:18px 0 6px;font-size:16px">Recent maintenance</h3>${svc.map(s => `<div class="list-row small" style="cursor:pointer" data-a="svc" data-id="${esc(s.id)}"><span class="mut nw" style="width:100px">${fDate(s.date)}</span><span style="flex:1">${esc(s.kind)} · ${esc(s.desc || '')}</span><b class="num">${money(s.cost)}</b></div>`).join('')}` : ''}${T.length ? `<h3 style="margin:18px 0 6px;font-size:16px">Recent trips</h3>${T.map(t => `<div class="list-row small" style="cursor:pointer" data-a="trip" data-id="${esc(t.id)}"><span class="mut nw" style="width:100px">${fDate(t.date)}</span><span style="flex:1">${esc(t.no)} · ${esc(t.from)} → ${esc(t.to)}</span>${pill(tripState(t))}</div>`).join('')}` : ''}`); }
 };
 
 /* ======================= actions ======================= */
