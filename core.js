@@ -64,8 +64,8 @@ const S = { settings: { ...DEFAULTS }, mode: 'starting', sb: null, session: null
 COLS.forEach(c => S[c] = []);
 const ROLE_NAMES = { admin: 'Admin', accounts: 'Accounts', clerk: 'Clerk', viewer: 'View only', pending: 'Waiting for approval', disabled: 'Disabled' };
 const can = what => ({
-  write: ['clerk', 'accounts', 'admin'], books: ['viewer', 'accounts', 'admin'], journal: ['accounts', 'admin'], void: ['accounts', 'admin'],
-  delete: ['accounts', 'admin'], settings: ['admin'], staff: ['admin']
+  write: ['clerk', 'accounts', 'admin'], books: ['accounts', 'admin'], money: ['accounts', 'admin'], edit: ['accounts', 'admin'], journal: ['accounts', 'admin'], void: ['accounts', 'admin'],
+  delete: ['admin'], settings: ['admin'], staff: ['admin']
 }[what] || []).includes(S.role);
 let onChange = () => { }, channel = null;
 const clean = o => JSON.parse(JSON.stringify(o));
@@ -118,20 +118,29 @@ function subscribe() {
     onChange();
   }).subscribe();
 }
-async function loadStaff() { const { data } = await S.sb.from(T_PROF).select('id,email,name,role,created_at').order('created_at'); S.staff = data || []; onChange(); }
-function errText(e) { const m = e?.message || String(e); return /row-level security|permission/i.test(m) ? 'Your role is not allowed to do that' : m; }
+async function loadStaff() { const { data } = await S.sb.from(T_PROF).select('id,email,name,role,created_at,last_seen').order('created_at'); S.staff = data || []; onChange(); }
+function errText(e) { const m = e?.message || String(e); return /only the admin/i.test(m) ? 'Only the admin can change saved records' : /row-level security|permission/i.test(m) ? 'Your role is not allowed to do that' : m; }
+/* workers (clerk) may only move a saved record forward; the database enforces the same list */
+const PROGRESS_KEYS = { trips: ['status', 'end', 'pod', 'odoEnd', 'dn'], runs: ['status', 'departed', 'arrived', 'borderIn', 'borderOut', 'loc', 'locAt', 'hist'], yango: ['loc', 'locAt', 'status'], vehicles: ['odo'], docs: ['status'] };
+function workerMayChange(col, prev, obj) {
+  if (S.role !== 'clerk') return true; const ok = PROGRESS_KEYS[col]; if (!ok || (col === 'docs' && prev.kind !== 'waybill')) return false;
+  const keys = new Set([...Object.keys(prev), ...Object.keys(obj)]); keys.delete('updatedAt'); keys.delete('id');
+  return [...keys].every(k => ok.includes(k) || JSON.stringify(prev[k] ?? null) === JSON.stringify(obj[k] ?? null));
+}
+const denied = what => { try { S.sb && S.sb.rpc('pe_denied', { what: String(what).slice(0, 160) }).then(() => { }, () => { }); } catch { } };
 async function put(col, obj) {
   if (!S.canWrite) { toast('Your role is view-only'); return false; }
-  obj = clean(obj); obj.updatedAt = new Date().toISOString(); if (!obj.createdAt) obj.createdAt = obj.updatedAt; if (S.me && !obj.by) obj.by = S.me;
-  const prev = S[col].find(x => x.id === obj.id);
+  obj = clean(obj); const prev = S[col].find(x => x.id === obj.id); obj.updatedAt = new Date().toISOString();
+  if (!prev) { if (!obj.createdAt) obj.createdAt = obj.updatedAt; if (S.me && !obj.by) obj.by = S.me; }
+  if (prev && !workerMayChange(col, prev, { ...obj, updatedAt: prev.updatedAt })) { toast('Only the admin can change saved records'); denied('Tried to change ' + col + ' ' + (prev.no || prev.reg || prev.name || obj.id)); return false; }
   const i = S[col].findIndex(x => x.id === obj.id); if (i >= 0) S[col][i] = obj; else S[col].push(obj); onChange();
   const { id, ...body } = obj;
-  const { error } = await S.sb.from(T_REC).upsert({ col, id, data: body });
-  if (error) { toast('Not saved — ' + errText(error)); const j = S[col].findIndex(x => x.id === id); if (prev) S[col][j] = prev; else S[col].splice(j, 1); onChange(); return false; }
+  const { error } = prev ? await S.sb.from(T_REC).upsert({ col, id, data: body }) : await S.sb.from(T_REC).insert({ col, id, data: body });
+  if (error) { toast('Not saved — ' + errText(error)); if (/row-level security|permission|only the admin/i.test(error.message || '')) denied('Save refused: ' + col + ' ' + (obj.no || obj.reg || obj.name || id)); const j = S[col].findIndex(x => x.id === id); if (prev) S[col][j] = prev; else S[col].splice(j, 1); onChange(); return false; }
   return true;
 }
 async function del(col, id) {
-  if (!can('delete') && col !== 'log') { toast('Only Accounts or Admin can delete'); return; }
+  if (!can('delete') && col !== 'log') { const x = S[col].find(x => x.id === id); toast('Only the admin can delete'); denied('Tried to delete ' + col + ' ' + (x?.no || x?.reg || x?.name || id)); return; }
   const prev = S[col].find(x => x.id === id); S[col] = S[col].filter(x => x.id !== id); onChange();
   const { error } = await S.sb.from(T_REC).delete().eq('col', col).eq('id', id);
   if (error) { if (prev) S[col].push(prev); toast('Not deleted — ' + errText(error)); onChange(); }

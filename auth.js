@@ -41,7 +41,7 @@ document.addEventListener('submit', async e => {
     }
     if (f.dataset.mode === 'forgot') { const { error } = await S.sb.auth.resetPasswordForEmail(v.email, { redirectTo: location.origin + location.pathname }); if (error) throw error; say('If that email has a login, a reset link is on its way.', 1); }
     if (f.dataset.mode === 'claim') { const { data, error } = await S.sb.rpc('pe_claim_admin', { setup_code: v.code.trim().toUpperCase() }); if (error) throw error; if (data !== 'admin') throw new Error('That code is not right, or an admin already exists.'); S.mode = 'starting'; S.session = null; const r = await S.sb.auth.getSession(); handleAuth('SIGNED_IN', r.data.session); }
-    if (f.dataset.mode === 'newpass') { const { error } = await S.sb.auth.updateUser({ password: v.password }); if (error) throw error; history.replaceState(null, '', location.pathname); S.mode = 'starting'; S.session = null; const { data } = await S.sb.auth.getSession(); handleAuth('SIGNED_IN', data.session); }
+    if (f.dataset.mode === 'newpass') { const { error } = await S.sb.auth.updateUser({ password: v.password, data: { must_change: false } }); if (error) throw error; history.replaceState(null, '', location.pathname); S.mode = 'starting'; S.session = null; const { data } = await S.sb.auth.getSession(); handleAuth('SIGNED_IN', data.session); }
   } catch (err) { say(/invalid login/i.test(err.message) ? 'That email and password don’t match.' : /not confirmed/i.test(err.message) ? 'Confirm your email first — check your inbox for the link.' : err.message); }
   btn.disabled = false;
 });

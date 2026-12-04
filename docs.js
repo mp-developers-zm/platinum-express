@@ -222,8 +222,8 @@ async function docPDF(d) {
       x.drawImage(cv, 0, i * pageH, cv.width, Math.min(pageH, cv.height - i * pageH), 0, 0, cv.width, Math.min(pageH, cv.height - i * pageH));
       if (i) pdf.addPage(); pdf.addImage(c2.toDataURL('image/jpeg', .94), 'JPEG', 0, 0, 210, 297);
     }
-    pdf.setProperties({ title: (KINDS[d.kind]?.t || 'Statement') + ' ' + (d.no || ''), author: S.settings.name });
-    const name = `${(d.no || 'document').replace(/[^\w-]+/g, '_')}_${(clientName(d.client) || '').replace(/[^\w]+/g, '_').slice(0, 30)}.pdf`;
+    pdf.setProperties({ title: (KINDS[d.kind]?.t || d.pdfTitle || 'Statement') + ' ' + (d.no || ''), author: S.settings.name });
+    const name = d.pdfName || `${(d.no || 'document').replace(/[^\w-]+/g, '_')}_${(clientName(d.client) || '').replace(/[^\w]+/g, '_').slice(0, 30)}.pdf`;
     await saveFile(name, pdf.output('blob'));
   } catch (e) { console.error(e); toast('Could not make the PDF'); }
   finally { host.remove(); }
