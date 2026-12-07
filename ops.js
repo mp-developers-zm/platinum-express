@@ -103,7 +103,7 @@ function drawTrip() {
   const v = byId('vehicles', x.veh);
   box.innerHTML = dh(`<span class="num">${esc(x.no)}</span>`, `${pill(s)}<span class="small mut">${esc(clientName(x.client))} · ${esc(x.from)} → ${esc(x.to)}</span>`) +
     `<div class="df" style="border-top:0;border-bottom:1px solid var(--line);flex-wrap:wrap">${x.status !== 'cancelled' && nextSt && !inv ? `<button class="btn pri" data-a="tstat" data-k="${nextSt}">${ico('arrow')}Mark ${TRIP_ST[nextSt][0].toLowerCase()}</button>` : ''}${!inv && x.status === 'delivered' ? `<button class="btn pri" data-a="invtrip" data-id="${esc(x.id)}">${ico('inv')}Invoice this trip</button>` : ''}
-<label class="btn">${ico('up')}${x.pod ? 'Replace POD' : 'Upload signed POD'}<input type="file" accept="image/*,application/pdf" class="hide" data-up="pod" data-id="${esc(x.id)}"></label>${x.pod ? `<button class="btn" data-a="file" data-id="${esc(x.pod.file)}">${ico('eye')}View POD</button>` : ''}
+<label class="btn">${ico('up')}${x.pod ? 'Replace POD' : 'Upload signed POD'}<input type="file" accept="${FILE_ACCEPT}" class="hide" data-up="pod" data-id="${esc(x.id)}"></label>${x.pod ? `<button class="btn" data-a="file" data-id="${esc(x.pod.file)}">${ico('eye')}View POD</button>` : ''}
 <button class="btn dk" data-a="tsheet">${ico('dl')}Trip sheet PDF</button>${dn ? `<button class="btn" data-a="open" data-id="${esc(dn.id)}">${ico('wb')}${esc(dn.no)}</button>` : `<button class="btn" data-a="tdn">${ico('wb')}Make delivery note</button>`}${c.phone ? `<a class="btn" target="_blank" rel="noopener" href="${waLink(c.phone, msg)}">${ico('wa')}Update client</a>` : ''}${safeUrl(v?.track) ? `<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(safeUrl(v.track))}">${ico('pin')}Live tracking</a>` : ''}
 <span class="sp"></span><button class="btn ghost" data-a="tedit">${ico('edit')}Edit</button>${x.status !== 'cancelled' && !inv ? `<button class="btn ghost bad" data-a="tcancel">Cancel trip</button>` : ''}${can('delete') && !inv ? `<button class="btn ghost bad" data-a="tdel">${ico('trash')}Delete</button>` : ''}</div>
 <div class="db"><div class="grid g4" style="margin-bottom:16px"><div class="card">${kpi('Freight', money(tripFreight(x), x.currency), x.basis !== 'trip' ? `${esc(x.qty || 0)} × ${money(x.rate, x.currency)} ${esc((BASIS.find(b => b[0] === x.basis) || [, ''])[1])}` : 'Flat rate')}</div><div class="card">${kpi('Trip costs', money(co), E.length + ' cost' + (E.length === 1 ? '' : 's'))}</div><div class="card">${kpi('Trip profit', money(fk - co), fk ? Math.round((fk - co) / fk * 100) + '% margin' : '')}</div><div class="card">${kpi('Distance', tripKm(x) ? tripKm(x).toLocaleString() + ' km' : '—', tripKm(x) && co ? money(co / tripKm(x)) + ' cost per km' : '')}</div></div>
@@ -159,30 +159,56 @@ function editAdvance(a) {
 async function shrinkImage(file) {
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
   const s = Math.min(1, 1600 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); return c.toDataURL('image/jpeg', .72);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
+  return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('shrink')), 'image/jpeg', .72));
 }
-const FILE_MAX = 30e6; // PDFs up to 30 MB (stored base64 in pe_records, so ~40 MB in the row)
+/* Files live in the private Storage bucket pe-files (limit and allowed types are also enforced by the bucket);
+   pe_records col 'files' keeps only the name, type, path and who/when. Old files kept base64 in data.data still open. */
+const FILE_BUCKET = 'pe-files', FILE_MAX = 30 * 1024 * 1024;
+const FILE_TYPES = { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif' };
+const FILE_ACCEPT = 'image/*,.pdf,.doc,.docx,.xls,.xlsx';
+const FILE_VIEW = /^(image\/(jpeg|png|webp|gif)|application\/pdf)$/;
+const mb = n => (n / 1048576).toFixed(1) + ' MB';
 async function uploadFile(file, meta = {}) {
   if (!S.canWrite) { toast('Your role is view-only'); return null; }
   try {
-    let data;
-    if (!/^image\/(jpeg|png|webp|gif|heic|heif)$/.test(file.type) && file.type !== 'application/pdf') { toast('Only photos (JPG, PNG) or PDF files can be attached'); return null; }
-    if (/^image\//.test(file.type)) data = await shrinkImage(file);
-    else { if (file.size > FILE_MAX) { toast('That file is ' + (file.size / 1e6).toFixed(1) + ' MB — the limit is 30 MB. Scan it at a lower quality or split it into parts'); return null; } data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
-    toast('Uploading…'); const id = 'f' + uid();
-    const { error } = await S.sb.from(T_REC).upsert({ col: 'files', id, data: { name: file.name, type: /^image\//.test(file.type) ? 'image/jpeg' : file.type, data, at: new Date().toISOString(), by: S.me, ...meta } });
-    if (error) { toast(/413|too large|payload/i.test(error.message || '') ? 'That file is too big for the server — scan it at a lower quality' : 'Upload failed — ' + errText(error)); return null; } return id;
+    let ext = (file.name.split('.').pop() || '').toLowerCase();
+    let type = FILE_TYPES[ext] || (Object.values(FILE_TYPES).includes(file.type) ? file.type : '');
+    if (!type) { toast('Only photos, PDF, Word or Excel files can be attached'); return null; }
+    let body = file;
+    if (/^image\//.test(type)) { body = await shrinkImage(file); type = 'image/jpeg'; ext = 'jpg'; }
+    else if (file.size > FILE_MAX) { toast('That file is ' + mb(file.size) + ' — the limit is 30 MB. Scan it at a lower quality or split it into parts'); return null; }
+    if (!Object.keys(FILE_TYPES).includes(ext)) ext = Object.keys(FILE_TYPES).find(k => FILE_TYPES[k] === type);
+    const id = 'f' + uid(), path = id + '.' + ext;
+    toast('Uploading ' + mb(body.size) + '… keep this page open');
+    const up = await S.sb.storage.from(FILE_BUCKET).upload(path, body, { contentType: type, upsert: false });
+    if (up.error) { const m = up.error.message || ''; toast(/size|large|413/i.test(m) ? 'That file is over the 30 MB limit' : /mime|type/i.test(m) ? 'That type of file cannot be attached' : /security|policy|permission|403/i.test(m) ? 'Your role is not allowed to attach files' : /fetch|network|timeout/i.test(m) ? 'Upload stopped — check the internet connection and try again' : 'Upload failed — ' + m); return null; }
+    const { error } = await S.sb.from(T_REC).upsert({ col: 'files', id, data: { name: file.name, type, path, size: body.size, at: new Date().toISOString(), by: S.me, ...meta } });
+    if (error) { toast('Upload failed — ' + errText(error)); return null; }
+    return id;
   } catch (e) { toast('Could not read that file'); return null; }
 }
 const FILE_OK = /^data:(image\/(jpeg|png|webp|gif)|application\/pdf);base64,[A-Za-z0-9+/=]+$/;
 async function openFile(id) {
   const w = window.open('', '_blank'); if (w) { w.opener = null; w.document.write('<p style="font:16px sans-serif;padding:20px">Opening…</p>'); }
+  const fail = m => { if (w) w.close(); toast(m); };
   const { data, error } = await S.sb.from(T_REC).select('data').eq('col', 'files').eq('id', id).maybeSingle();
-  const src = data?.data?.data || '';
-  if (error || !data || !FILE_OK.test(src)) { if (w) w.close(); toast(error || !data ? 'File not found' : 'That file is not a photo or PDF, so it was not opened'); return; }
-  const type = src.slice(5, src.indexOf(';')); const bin = atob(src.slice(src.indexOf(',') + 1)); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  const u = URL.createObjectURL(new Blob([u8], { type })); setTimeout(() => URL.revokeObjectURL(u), 60000);
-  if (w) w.location.href = u; else { const a = document.createElement('a'); a.href = u; a.download = (data.data.name || 'file').replace(/[^\w. -]+/g, '_'); a.click(); }
+  if (error || !data) return fail('File not found');
+  const f = data.data || {}, name = (f.name || 'file').replace(/[^\w. -]+/g, '_');
+  let blob, type;
+  if (f.path) {
+    const dl = await S.sb.storage.from(FILE_BUCKET).download(f.path);
+    if (dl.error || !dl.data) return fail('Could not open that file — ' + (dl.error?.message || 'not found'));
+    type = Object.values(FILE_TYPES).includes(f.type) ? f.type : 'application/octet-stream'; blob = new Blob([dl.data], { type });
+  } else {
+    const src = f.data || '';
+    if (!FILE_OK.test(src)) return fail('That file is not a photo or PDF, so it was not opened');
+    type = src.slice(5, src.indexOf(';')); const bin = atob(src.slice(src.indexOf(',') + 1)); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    blob = new Blob([u8], { type });
+  }
+  const u = URL.createObjectURL(blob); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  if (w && FILE_VIEW.test(type)) w.location.href = u;
+  else { if (w) w.close(); const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('Downloaded ' + name); }
 }
 
 /* ======================= FUEL ======================= */
@@ -280,7 +306,7 @@ function editPaper(p) {
   A.pDraft = clean(p);
   openDrawer(dh(p.name ? esc(p.name) : 'Add document') + `<div class="db" id="pf"><div class="fg"><label class="f">Belongs to<select class="inp" name="owner" id="pOwner">${opts([['company', 'The company'], ['vehicle', 'A vehicle'], ['driver', 'A driver / staff']], p.owner)}</select></label><label class="f w2 ${p.owner === 'company' ? 'hide' : ''}" id="pRefW">Which one<select class="inp" name="ref">${p.owner === 'driver' ? empOpts(p.ref) : vehOpts(p.ref)}</select></label>
 <label class="f w2">Document<input class="inp" name="name" value="${esc(p.name || '')}" list="ppre" autofocus></label><label class="f">Number<input class="inp" name="number" value="${esc(p.number || '')}"></label><label class="f">Issued<input class="inp" type="date" name="issued" value="${esc(p.issued || '')}"></label><label class="f">Expires<input class="inp" type="date" name="expires" value="${esc(p.expires || '')}"></label><label class="f">Renewal cost (K)<input class="inp" type="number" step="0.01" name="cost" value="${esc(p.cost || '')}"></label><label class="f wf">Note<input class="inp" name="note" value="${esc(p.note || '')}"></label></div>
-<div class="chips" style="margin-top:14px"><label class="btn">${ico('up')}${p.file ? 'Replace scan' : 'Attach scan / photo'}<input type="file" accept="image/*,application/pdf" class="hide" data-up="paper"></label>${p.file ? `<button class="btn" data-a="file" data-id="${esc(p.file)}">${ico('eye')}View attached</button>` : ''}<span class="small mut" id="pFileMsg"></span></div>
+<div class="chips" style="margin-top:14px"><label class="btn">${ico('up')}${p.file ? 'Replace file' : 'Attach file (photo, PDF, Word, Excel)'}<input type="file" accept="${FILE_ACCEPT}" class="hide" data-up="paper"></label>${p.file ? `<button class="btn" data-a="file" data-id="${esc(p.file)}">${ico('eye')}View attached</button>` : ''}<span class="small mut" id="pFileMsg"></span></div>
 <label class="f" style="flex-direction:row;align-items:center;gap:10px;margin-top:14px"><input type="checkbox" name="postExp" style="width:20px;height:20px">Record the renewal cost as an expense (Licences, permits &amp; road tax)</label></div>
 <datalist id="ppre">${PAPER_PRESETS.map(v => `<option value="${esc(v)}">`).join('')}</datalist>
 <div class="df"><span class="small mut" id="edMsg"></span>${p.createdAt && can('delete') ? `<button class="btn ghost bad" data-a="pdel" data-id="${esc(p.id)}">${ico('trash')}Delete</button>` : ''}<span class="sp"></span><button class="btn" data-a="close">Cancel</button><button class="btn pri" data-a="savepaper">Save document</button></div>`);
