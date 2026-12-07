@@ -161,16 +161,17 @@ async function shrinkImage(file) {
   const s = Math.min(1, 1600 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); return c.toDataURL('image/jpeg', .72);
 }
+const FILE_MAX = 10e6; // PDFs up to 10 MB (stored base64 in pe_records, so ~13 MB in the row)
 async function uploadFile(file, meta = {}) {
   if (!S.canWrite) { toast('Your role is view-only'); return null; }
   try {
     let data;
     if (!/^image\/(jpeg|png|webp|gif|heic|heif)$/.test(file.type) && file.type !== 'application/pdf') { toast('Only photos (JPG, PNG) or PDF files can be attached'); return null; }
     if (/^image\//.test(file.type)) data = await shrinkImage(file);
-    else { if (file.size > 2.5e6) { toast('That file is over 2.5 MB — take a photo or scan at lower quality'); return null; } data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
+    else { if (file.size > FILE_MAX) { toast('That file is ' + (file.size / 1e6).toFixed(1) + ' MB — the limit is 10 MB. Scan it at a lower quality or split it into parts'); return null; } data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
     toast('Uploading…'); const id = 'f' + uid();
     const { error } = await S.sb.from(T_REC).upsert({ col: 'files', id, data: { name: file.name, type: /^image\//.test(file.type) ? 'image/jpeg' : file.type, data, at: new Date().toISOString(), by: S.me, ...meta } });
-    if (error) { toast('Upload failed — ' + errText(error)); return null; } return id;
+    if (error) { toast(/413|too large|payload/i.test(error.message || '') ? 'That file is too big for the server — scan it at a lower quality' : 'Upload failed — ' + errText(error)); return null; } return id;
   } catch (e) { toast('Could not read that file'); return null; }
 }
 const FILE_OK = /^data:(image\/(jpeg|png|webp|gif)|application\/pdf);base64,[A-Za-z0-9+/=]+$/;
