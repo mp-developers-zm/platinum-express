@@ -95,16 +95,18 @@ async function handleAuth(ev, session) {
 }
 function teardown() { if (channel) { S.sb.removeChannel(channel); channel = null; } COLS.forEach(c => S[c] = []); S.settings = { ...DEFAULTS }; S.mode = 'starting'; }
 async function loadAll() {
-  const timer = setTimeout(() => { S.stale = true; onChange(); }, 12000);
+  const timer = setTimeout(() => { S.stale = true; onChange(); }, 12000), t0 = Date.now();
   try {
+    /* fixed order, so no record is skipped or doubled when the books pass 1,000 records */
     const all = []; for (let from = 0; ; from += 1000) {
-      const { data, error } = await S.sb.from(T_REC).select('col,id,data').neq('col', 'files').range(from, from + 999);
+      const { data, error } = await S.sb.from(T_REC).select('col,id,data').neq('col', 'files').order('col').order('id').range(from, from + 999);
       if (error) throw error; all.push(...data); if (data.length < 1000) break;
     }
     COLS.forEach(c => S[c] = []);
     all.forEach(r => { if (r.col === 'settings') S.settings = { ...DEFAULTS, ...r.data }; else if (S[r.col]) S[r.col].push({ ...r.data, id: r.id }); });
     S.loaded = COLS.length + 1; S.stale = false;
-  } catch (e) { toast('Could not load the books: ' + (e.message || e)); S.stale = true; S.loaded = COLS.length + 1; }
+    const ms = Date.now() - t0; if (ms > 5000) reportErr(`Slow start: books took ${(ms / 1000).toFixed(1)} s to load (${all.length} records)`);
+  } catch (e) { toast('Could not load the books: ' + (e.message || e)); S.stale = true; S.loaded = COLS.length + 1; reportErr('Could not load the books: ' + (e.message || e)); }
   clearTimeout(timer); onChange();
 }
 function subscribe() {
@@ -127,6 +129,10 @@ function workerMayChange(col, prev, obj) {
   const keys = new Set([...Object.keys(prev), ...Object.keys(obj)]); keys.delete('updatedAt'); keys.delete('id');
   return [...keys].every(k => ok.includes(k) || JSON.stringify(prev[k] ?? null) === JSON.stringify(obj[k] ?? null));
 }
+/* app errors and slow loads go to the admin's Team activity page (pe_error, at most 5 a minute per person) */
+const reportErr = what => { try { if (S.sb && S.me) S.sb.rpc('pe_error', { what: String(what).slice(0, 300) }).then(() => { }, () => { }); } catch { } };
+addEventListener('error', e => { if (e.message) reportErr(`${e.message} (${String(e.filename || '').split('/').pop()}:${e.lineno || ''})`); });
+addEventListener('unhandledrejection', e => reportErr('Unfinished task: ' + (e.reason?.message || e.reason || '')));
 const denied = what => { try { S.sb && S.sb.rpc('pe_denied', { what: String(what).slice(0, 160) }).then(() => { }, () => { }); } catch { } };
 async function put(col, obj) {
   if (!S.canWrite) { toast('Your role is view-only'); return false; }

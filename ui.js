@@ -72,13 +72,20 @@ function shell() {
     NAV.filter(n => !n || typeof n === 'string' || (!['books', 'payroll', 'loans'].includes(n[0]) || can('books')) && (n[0] !== 'settings' || can('settings'))).map(n => n === null ? '' : typeof n === 'string' ? `<div class="nav-h">${n}</div>` : `<button class="nav ${A.tab === n[0] ? 'on' : ''}" data-a="go" data-k="${n[0]}" ${A.tab === n[0] ? 'aria-current="page"' : ''}>${ico(n[2])}<span>${n[1]}</span>${badge[n[0]] ? `<span class="ct">${badge[n[0]]}</span>` : ''}</button>`).join('') +
     `<div class="side-ft"><div class="me"><span class="av">${esc((S.profile?.name || S.profile?.email || '?').slice(0, 1).toUpperCase())}</span><div style="flex:1;min-width:0"><b>${esc(S.profile?.name || '')}</b><span>${esc(ROLE_NAMES[S.role] || '')}</span></div><button class="btn ib ghost" data-a="signout" aria-label="Sign out" title="Sign out">${ico('out')}</button></div></div>`;
 }
+/* one broken page must not blank the whole app: show a notice there and report it; every other page keeps working */
+function safeView(fn, tab) {
+  try { return fn(); } catch (e) {
+    reportErr(`Page "${tab}" failed: ${e.message || e}`);
+    return `<div class="card pad empty"><h3>This page hit a problem</h3><p>The rest of the books still work — pick another page from the menu. The problem has been reported to the admin.</p></div>`;
+  }
+}
 function render() {
   if (S.settings.theme === 'dark') document.documentElement.dataset.theme = 'dark'; else document.documentElement.dataset.theme = 'light';
   shell();
   if (!can('books') && ['books', 'payroll', 'loans'].includes(A.tab) || !can('settings') && A.tab === 'settings') A.tab = 'overview';
   const V = { overview, quotes: () => docList('quote'), proformas: () => docList('proforma'), invoices: () => docList('invoice'), receipts: () => docList('receipt'), credits: () => docList('credit'), waybills: () => docList('waybill'), clients, expenses, fleet, books, settings, ...XV };
   const loading = S.mode !== 'cloud' || (S.loaded < COLS.length + 1 && !S.stale);
-  $('#main').innerHTML = loading ? `<div class="card pad empty"><h3>Opening the books…</h3><p>Loading Platinum Express records.</p></div>` : (S.stale ? `<div class="banner">${ico('alert')}<span>The books can't be reached right now — what you see may be out of date.</span></div>` : '') + (V[A.tab] || overview)();
+  $('#main').innerHTML = loading ? `<div class="card pad empty"><h3>Opening the books…</h3><p>Loading Platinum Express records.</p></div>` : (S.stale ? `<div class="banner">${ico('alert')}<span>The books can't be reached right now — what you see may be out of date.</span></div>` : '') + safeView(V[A.tab] || overview, A.tab);
   if (A.view && $('#drawer').classList.contains('on')) refreshView();
 }
 const topbar = (title, actions = '') => `<div class="top"><button class="btn ib menu-b" data-a="menu" aria-label="Open menu">${ico('menu')}</button><h1>${title}</h1><span class="sp"></span>${actions}</div>`;
