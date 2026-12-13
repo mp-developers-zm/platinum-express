@@ -4,6 +4,7 @@ Billing, bookkeeping and transport operations for Platinum Express Logistics Lim
 
 - Staff control (v12): workers see no money; only the admin deletes; workers can only move saved records forward; tamper-proof activity log in `pe_audit` (Team activity page, admin only); admin creates logins (`pe_create_staff`). SQL in `supabase/`.
 - System health (v17): records load in a fixed order (nothing skipped or doubled past 1,000 records); a page that crashes shows a notice while the rest of the app keeps working; app errors and slow starts (over 5 s) are reported to the admin's Team activity as "App problem" (`pe_error`, at most 5 a minute per person). SQL: `supabase/2026-12-10-app-errors.sql`.
+- Craft layer (v18, `craft.css` / `craft.js`): buttons squish when pressed, totals pop in, wrong sign-ins and invalid fields shake and turn red, a shimmer skeleton shows while the books load, the toast springs in and uses the full phone width, and every phone table shows its column names next to each value (the labels were blank before). All motion turns off for people who ask their phone for reduced motion.
 - Letters on the company letterhead (`letters.js`), PDF download.
 - Login and data: Supabase project isell-website (`pe_records`, `pe_profiles`; POD and document scans are stored as `col = 'files'` rows and loaded on demand). Row-level security per staff role: Admin, Accounts, Clerk, View only.
 - The first account created becomes the Admin; everyone after that waits for the Admin to give them a role in Settings › Staff.
